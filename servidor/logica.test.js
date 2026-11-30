@@ -389,6 +389,12 @@ test('Motor de módulos (Dasna)', async (t) => {
         assert.strictEqual(fechaMala.exito, false);
         assert.ok(fechaMala.error.includes('fecha'));
 
+        // Issue #24: una petición hecha a mano sin los campos del módulo no se guarda
+        const basura = await logica.crearRegistroModulo(email, 'gimnasio', { basura: true });
+        assert.strictEqual(basura.exito, false);
+        const cantidadMala = await logica.crearRegistroModulo(email, 'ahorros', { concepto: 'Cine', cantidad: -5 });
+        assert.strictEqual(cantidadMala.exito, false);
+
         const fechaListaMala = await logica.listarRegistrosModulo(email, 'ahorros', { desde: 'no-es-fecha' });
         assert.strictEqual(fechaListaMala.exito, false);
     });

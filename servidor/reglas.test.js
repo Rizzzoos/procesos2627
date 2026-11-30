@@ -86,3 +86,32 @@ test('Reglas de los módulos (PBI-27)', async (t) => {
         assert.deepStrictEqual(plan.map((p) => p.mes), ['Noviembre 2026', 'Diciembre 2026']);
     });
 });
+
+// Issue #24: el servidor exige los mismos campos que pide la interfaz
+test('Campos obligatorios de los registros de módulo (issue #24)', () => {
+    const reglas = require('./reglas.js');
+    const v = reglas.validarDatosModulo;
+
+    // Lo que manda la app de verdad se acepta
+    assert.strictEqual(v('ahorros', { tipo: 'gasto', concepto: 'Cine', cantidad: 8 }), null);
+    assert.strictEqual(v('ahorros', { concepto: 'Chucherías', cantidad: 4.5 }), null, 'registros antiguos sin tipo');
+    assert.strictEqual(v('gimnasio', { tipo: 'rutina', nombre: 'Pierna', ejercicios: [{ maquina: 'Prensa', series: 3 }] }), null);
+    assert.strictEqual(v('gimnasio', { tipo: 'sesion', rutina: 'Pierna', ejercicios: [{ maquina: 'Prensa' }], nota: '' }), null);
+    for (const tipo of ['comida', 'alimento', 'preparado', 'compra']) {
+        assert.strictEqual(v('comidas', { tipo, nombre: 'Tomate' }), null, tipo);
+    }
+    assert.strictEqual(v('diario', { basura: true }), null, 'los módulos sin esquema siguen igual');
+
+    // Lo que la interfaz no dejaría crear se rechaza (el ejemplo de la issue y otros)
+    assert.ok(v('gimnasio', { basura: true }));
+    assert.ok(v('gimnasio', { tipo: 'rutina', nombre: '', ejercicios: [{ maquina: 'Prensa' }] }));
+    assert.ok(v('gimnasio', { tipo: 'rutina', nombre: 'Pierna', ejercicios: [] }));
+    assert.ok(v('gimnasio', { tipo: 'sesion', ejercicios: [{ series: 3 }] }));
+    assert.ok(v('ahorros', { tipo: 'gasto', concepto: 'Cine', cantidad: -8 }));
+    assert.ok(v('ahorros', { tipo: 'gasto', concepto: 'Cine', cantidad: '8' }));
+    assert.ok(v('ahorros', { tipo: 'regalo', concepto: 'Cine', cantidad: 8 }));
+    assert.ok(v('ahorros', { tipo: 'gasto', concepto: '   ', cantidad: 8 }));
+    assert.ok(v('comidas', { tipo: 'compra' }));
+    assert.ok(v('comidas', { nombre: 'Tomate' }));
+    assert.ok(v('__proto__', {}) === null, 'una clave rara no rompe nada');
+});
