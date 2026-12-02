@@ -107,6 +107,9 @@ test('Campos obligatorios de los registros de módulo (issue #24)', () => {
     assert.ok(v('gimnasio', { tipo: 'rutina', nombre: '', ejercicios: [{ maquina: 'Prensa' }] }));
     assert.ok(v('gimnasio', { tipo: 'rutina', nombre: 'Pierna', ejercicios: [] }));
     assert.ok(v('gimnasio', { tipo: 'sesion', ejercicios: [{ series: 3 }] }));
+    for (const maquina of [123, false, {}, ['Prensa']]) {
+        assert.ok(v('gimnasio', { tipo: 'rutina', nombre: 'Pierna', ejercicios: [{ maquina }] }), `maquina = ${JSON.stringify(maquina)}`);
+    }
     assert.ok(v('ahorros', { tipo: 'gasto', concepto: 'Cine', cantidad: -8 }));
     assert.ok(v('ahorros', { tipo: 'gasto', concepto: 'Cine', cantidad: '8' }));
     assert.ok(v('ahorros', { tipo: 'regalo', concepto: 'Cine', cantidad: 8 }));

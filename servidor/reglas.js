@@ -535,7 +535,7 @@ const VALIDAR_MODULO = {
         if (d.tipo !== 'rutina' && d.tipo !== 'sesion') return 'El tipo debe ser «rutina» o «sesion».';
         if (d.tipo === 'rutina' && !textoLleno(d.nombre)) return 'Ponle nombre a la rutina.';
         if (!Array.isArray(d.ejercicios) || d.ejercicios.length === 0) return 'Añade al menos un ejercicio.';
-        if (!d.ejercicios.every((e) => e && textoLleno(String(e.maquina ?? '')))) return 'Cada ejercicio necesita su máquina.';
+        if (!d.ejercicios.every((e) => e && textoLleno(e.maquina))) return 'Cada ejercicio necesita su máquina.';
         return null;
     },
     comidas(d) {
