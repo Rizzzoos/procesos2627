@@ -523,7 +523,43 @@ function analizarCiclo(dias, hoyK) {
     };
 }
 
+// ============================================================
+// Issue #24 - Campos obligatorios de los registros de cada módulo
+// El cliente ya los pide, pero el servidor no se fía: una petición
+// hecha a mano no puede guardar registros que la interfaz no dejaría.
+// Devuelve el mensaje de error, o null si los datos son válidos.
+// Los módulos que no están aquí solo pasan las comprobaciones comunes.
+// ============================================================
+const textoLleno = (v) => typeof v === 'string' && v.trim() !== '';
+
+const VALIDAR_MODULO = {
+    ahorros(d) {
+        if (d.tipo !== undefined && d.tipo !== 'gasto' && d.tipo !== 'ingreso') return 'El tipo debe ser «gasto» o «ingreso».';
+        if (!textoLleno(d.concepto)) return 'Escribe un concepto.';
+        if (typeof d.cantidad !== 'number' || !Number.isFinite(d.cantidad) || d.cantidad <= 0) return 'La cantidad debe ser un número mayor que 0.';
+        return null;
+    },
+    gimnasio(d) {
+        if (d.tipo !== 'rutina' && d.tipo !== 'sesion') return 'El tipo debe ser «rutina» o «sesion».';
+        if (d.tipo === 'rutina' && !textoLleno(d.nombre)) return 'Ponle nombre a la rutina.';
+        if (!Array.isArray(d.ejercicios) || d.ejercicios.length === 0) return 'Añade al menos un ejercicio.';
+        if (!d.ejercicios.every((e) => e && textoLleno(e.maquina))) return 'Cada ejercicio necesita su máquina.';
+        return null;
+    },
+    comidas(d) {
+        if (!['comida', 'alimento', 'preparado', 'compra'].includes(d.tipo)) return 'El tipo debe ser comida, alimento, preparado o compra.';
+        if (!textoLleno(d.nombre)) return 'Escribe el nombre.';
+        return null;
+    }
+};
+
+function validarDatosModulo(clave, datos) {
+    const validar = Object.hasOwn(VALIDAR_MODULO, clave) ? VALIDAR_MODULO[clave] : null;
+    return validar ? validar(datos) : null;
+}
+
 module.exports = {
+    validarDatosModulo,
     analizarCiclo,
     SINTOMAS_CICLO,
     esClave,

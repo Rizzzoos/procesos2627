@@ -576,6 +576,8 @@ async function crearRegistroModulo(email, clave, datosNuevo, fecha) {
     if (fecha !== undefined && Number.isNaN(new Date(fecha).getTime())) {
         return { exito: false, error: 'La fecha no es válida.' };
     }
+    const errorCampos = reglas.validarDatosModulo(clave, datosNuevo);
+    if (errorCampos) return { exito: false, error: errorCampos };
 
     try {
         const cuenta = await datos.contarRegistros(email, clave);
@@ -624,6 +626,8 @@ async function actualizarRegistroModulo(email, clave, id, datosNuevos) {
     if (JSON.stringify(datosNuevos).length > MAX_BYTES_DATOS) {
         return { exito: false, error: 'El registro es demasiado grande (máximo 400 KB).' };
     }
+    const errorCampos = reglas.validarDatosModulo(clave, datosNuevos);
+    if (errorCampos) return { exito: false, error: errorCampos };
 
     try {
         const actualizado = await datos.actualizarRegistro(email, clave, id, datosNuevos);
