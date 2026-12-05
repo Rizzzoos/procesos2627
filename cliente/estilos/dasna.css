@@ -790,6 +790,23 @@ body {
     justify-content: center;
 }
 .cal-dia.sel .cuenta { background: #06322c; color: var(--acento); }
+/* Icono del módulo en el día: se ve qué apartado tiene algo apuntado */
+.cal-dia .cal-mods {
+    position: absolute;
+    bottom: 2px;
+    left: 1px;
+    right: 1px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1px;
+    pointer-events: none;
+    color: var(--acento);
+}
+.cal-dia .cal-mods .icono-linea { display: inline-flex; }
+.cal-dia .cal-mods .icono-linea svg { width: 10px; height: 10px; }
+.cal-dia .cal-mas { font-size: 0.5rem; font-weight: 800; line-height: 1; }
+.cal-dia.sel .cal-mods { color: #06322c; }
 .cal-detalle {
     margin-top: 0.85rem;
     border-top: 1px solid var(--cristal-borde);
