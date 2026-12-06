@@ -39,6 +39,9 @@ Tres apartados: los **PBI** (trabajo planificado del producto), las **mejoras** 
 | «Hoy» y «Tu semana» se eligen en «Elegir módulos» como un módulo más (apartado «Arriba del Panel», activados de fábrica; las cuentas que ya habían elegido sus módulos los conservan) | Petición de la responsable | hecho | `CATALOGO` en `servidor/logica.js` (`panel: true`); test *1b* |
 | Calendario del Panel: cada módulo con su frase («Regla (medio) · Relaciones», «Viaje a Roma», «Entreno: Pierna») en vez del JSON en bruto; los días de Mi ciclo sin nada no salen | Prueba de la responsable | hecho | `resumenDe()` en `cliente/app.js` |
 | Ayuda al día (foto al ticket, avisos, tus datos) y cabeceras sin emoji en Usuarios y Ayuda | Revisión final | hecho | `cliente/app.js` |
+| El servidor exige los campos obligatorios de ahorros, gimnasio y comidas (antes solo los pedía la interfaz) | Issue #24 (laura080504) | hecho | `validarDatosModulo()` en `servidor/reglas.js` (PR #25) |
+| Verificación en dos pasos (TOTP) opcional para las cuentas con contraseña; primero activar y login, después los códigos de recuperación. El token de reto no debe valer como sesión en `protegerRuta` | Discussion #23 e issue #30 (JoseManuelR2) | pendiente | — |
+| Compartir un módulo concreto con otra persona sin compartir la cuenta; empezar por la lista de la compra, con invitación por email | Discussion #29 (777alvertooo) | pendiente | — |
 
 ## Decisiones tomadas
 
