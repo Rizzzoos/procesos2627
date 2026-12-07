@@ -19,6 +19,16 @@ const limiteLogin = crearLimitador({ max: 10, ventanaMs: 15 * 60 * 1000 });
 // Recuperar contraseña manda correos: como mucho 5 peticiones cada 15 min por IP
 const limiteRecuperar = crearLimitador({ max: 5, ventanaMs: 15 * 60 * 1000 });
 
+// Opciones de la cookie de sesión, las mismas en el login con contraseña y en el de Google.
+// secure solo en producción (Cloud Run va por https; en local se prueba con http).
+// maxAge coincide con la caducidad del JWT (expiresIn: '2h').
+const OPCIONES_COOKIE = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 2 * 60 * 60 * 1000,
+};
+
 function demasiados(res, minutos) {
     res.status(429).json({ error: `Demasiados intentos. Vuelve a probar en ${minutos} min.` });
 }
@@ -65,7 +75,7 @@ function crearRouter() {
                 process.env.JWT_SECRET,
                 { expiresIn: '2h' } // La sesión caduca a las 2 horas
             );
-            res.cookie('sesion_dasna', token, { httpOnly: true });
+            res.cookie('sesion_dasna', token, OPCIONES_COOKIE);
             res.status(200).json({ mensaje: resultado.mensaje });
         } else {
             res.status(400).json({ error: resultado.error });
@@ -182,7 +192,7 @@ function crearRouter() {
                 process.env.JWT_SECRET,
                 { expiresIn: '2h' }
             );
-            res.cookie('sesion_dasna', token, { httpOnly: true });
+            res.cookie('sesion_dasna', token, OPCIONES_COOKIE);
             res.redirect('/app.html');
         } catch (error) {
             return fallo('oauth_fallo');
