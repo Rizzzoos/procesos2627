@@ -139,6 +139,108 @@ function cicloVacio(d) {
     return !d || (!(Number(d.sangrado) > 0) && !d.relaciones && !(Array.isArray(d.sintomas) && d.sintomas.length));
 }
 
+// Un día guardado por la usuaria (el <input type="date">), sin pasar por la zona horaria
+function diaGuardado(valor) {
+    const s = String(valor || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+
+// Días seguidos de un viaje o un evento. Tope para que una fecha mal puesta no pinte el año entero.
+function diasDelRango(desde, hasta) {
+    const out = [];
+    let k = desde;
+    for (let i = 0; i < 120 && k && k <= hasta; i++) {
+        out.push(k);
+        k = sumarDias(k, 1);
+    }
+    return out;
+}
+
+function nombreTransporte(tipo) {
+    return (typeof NOMBRE_TRANSPORTE !== 'undefined' && NOMBRE_TRANSPORTE[tipo]) || tipo || 'Billete';
+}
+
+function nombrePlanViaje(tipo) {
+    return (typeof NOMBRE_PLAN !== 'undefined' && NOMBRE_PLAN[tipo]) || 'Plan';
+}
+
+// Días en los que un registro marca su módulo en el calendario:
+// el día en el que se apuntó, el rango (viaje o evento) y las partes que tienen día propio
+// (recordatorio, plan de estudio, billete, plan del viaje).
+function marcasDelRegistro(reg) {
+    const d = reg.datos || {};
+    const inicio = claveDia(reg.fecha);
+    if (!inicio) return [];
+    const marcas = [];
+    const visto = new Set();
+    const add = (dia, texto) => {
+        const k = diaGuardado(dia);
+        if (!k || visto.has(k + '\n' + texto)) return;
+        visto.add(k + '\n' + texto);
+        marcas.push({ dia: k, texto });
+    };
+
+    const base = resumenDe(d, reg.clave);
+    const fin = diaGuardado(d.fin);
+    const conRango = fin && fin > inicio && (reg.clave === 'eventos' || (reg.clave === 'viajes' && d.estado !== 'quiero'));
+    if (conRango) {
+        diasDelRango(inicio, fin).forEach((k) => add(k, base));
+    } else {
+        add(inicio, base);
+    }
+
+    if (reg.clave === 'estudio') {
+        for (const r of d.recordatorios || []) {
+            add(r && r.dia, `${(r && r.texto) || 'Recordatorio'} · ${base}`);
+        }
+        for (const p of d.plan || []) {
+            if (!p) continue;
+            add(p.dia, p.texto ? `Estudiar ${d.titulo || 'la tarea'}: ${p.texto}` : base);
+        }
+    }
+
+    if (reg.clave === 'viajes') {
+        for (const t of d.transportes || []) {
+            if (!t) continue;
+            const que = `${nombreTransporte(t.tipo)}${t.trayecto ? ' (' + t.trayecto + ')' : ''}`;
+            add(t.dia, `${que}${d.destino ? ' · ' + d.destino : ''}`);
+            if (t.recordar && !t.comprado) add(t.recordar, `Comprar billete de ${que}${d.destino ? ' · ' + d.destino : ''}`);
+        }
+        for (const p of d.planes || []) {
+            if (!p || !p.dia) continue;
+            add(p.dia, `${nombrePlanViaje(p.tipo)}: ${p.texto || d.destino || 'Plan'}${p.hora ? ' a las ' + p.hora : ''}${d.destino ? ' · ' + d.destino : ''}`);
+        }
+    }
+    return marcas;
+}
+
+// Todas las marcas del mes, agrupadas por día. Cada una sabe de qué módulo sale.
+function marcasPorDia() {
+    const porDia = new Map();
+    for (const reg of registrosCal || []) {
+        for (const m of marcasDelRegistro(reg)) {
+            if (!porDia.has(m.dia)) porDia.set(m.dia, []);
+            porDia.get(m.dia).push({ reg, texto: m.texto });
+        }
+    }
+    return porDia;
+}
+
+// Iconos de los módulos que tienen algo ese día (uno por módulo, no uno por registro)
+function marcaModulos(delDia) {
+    const vistos = [];
+    for (const item of delDia) {
+        if (!vistos.some((r) => r.clave === item.reg.clave)) vistos.push(item.reg);
+    }
+    if (!vistos.length) return '';
+    const visibles = vistos.slice(0, 3);
+    const resto = vistos.length - visibles.length;
+    const iconos = visibles.map((r) =>
+        `<span class="cal-mod" title="${esc(r.nombre)}">${iconoDe(r.clave, r.icono)}</span>`).join('');
+    const mas = resto > 0 ? `<span class="cal-mas">+${resto}</span>` : '';
+    return `<span class="cal-mods">${iconos}${mas}</span>`;
+}
+
 async function cargarRegistrosCal() {
     if (registrosCal) return registrosCal;
     // El diario y las comidas no salen en el calendario del panel
@@ -274,14 +376,8 @@ function pintarCalendario() {
     document.getElementById('cal-mes').textContent = MESES_LARGOS[mes];
     document.getElementById('cal-anio').textContent = String(anio);
 
-    // Días con registros, agrupados por día
-    const porDia = new Map();
-    for (const reg of registrosCal || []) {
-        const k = claveDia(reg.fecha);
-        if (!k) continue;
-        if (!porDia.has(k)) porDia.set(k, []);
-        porDia.get(k).push(reg);
-    }
+    // Días con algo apuntado: el día del registro, su rango y las partes con día propio
+    const porDia = marcasPorDia();
 
     let html = nombres.map((n) => `<span class="cal-nom">${n}</span>`).join('');
     const primerDia = new Date(anio, mes, 1);
@@ -297,10 +393,13 @@ function pintarCalendario() {
         const k = claveDia(fecha);
         const delDia = porDia.get(k) || [];
         const esHoy = d === hoy.getDate() && mes === hoy.getMonth() && anio === hoy.getFullYear();
-        const marca = delDia.length === 1 ? '<span class="puntos"><i></i></span>'
-            : delDia.length > 1 ? `<span class="cuenta">${delDia.length}</span>` : '';
-        html += `<button class="cal-dia${esHoy ? ' hoy' : ''}${delDia.length ? ' con-registro' : ''}${k === calSel ? ' sel' : ''}" data-fecha="${k}">
-            <span>${d}</span>${marca}</button>`;
+        const modulosDia = [];
+        for (const item of delDia) {
+            if (!modulosDia.includes(item.reg.nombre)) modulosDia.push(item.reg.nombre);
+        }
+        const etiqueta = `${d} de ${MESES_LARGOS[mes]}${modulosDia.length ? ', ' + modulosDia.join(', ') : ''}`;
+        html += `<button class="cal-dia${esHoy ? ' hoy' : ''}${delDia.length ? ' con-registro' : ''}${k === calSel ? ' sel' : ''}" data-fecha="${k}" aria-label="${esc(etiqueta)}">
+            <span>${d}</span>${marcaModulos(delDia)}</button>`;
     }
     rejilla.innerHTML = html;
     rejilla.querySelectorAll('.cal-dia[data-fecha]').forEach((b) =>
@@ -316,17 +415,17 @@ function pintarDetalle() {
         det.innerHTML = '<p class="cal-vacio">Toca un día para ver lo que tienes apuntado ahí ✨</p>';
         return;
     }
-    const delDia = (registrosCal || []).filter((r) => claveDia(r.fecha) === calSel);
+    const delDia = marcasPorDia().get(calSel) || [];
     if (!delDia.length) {
         const bonito = new Date(calSel + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
         det.innerHTML = `<p class="cal-vacio">Nada apuntado el ${bonito}.</p>`;
         return;
     }
-    det.innerHTML = delDia.map((r) => `
-        <a class="cal-item" href="#/m/${r.clave}">
-            <span>${iconoDe(r.clave, r.icono)}</span>
-            <span class="de-modulo">${r.nombre}</span>
-            <span class="dato">${esc(resumenDe(r.datos, r.clave))}</span>
+    det.innerHTML = delDia.map((m) => `
+        <a class="cal-item" href="#/m/${m.reg.clave}">
+            <span>${iconoDe(m.reg.clave, m.reg.icono)}</span>
+            <span class="de-modulo">${esc(m.reg.nombre)}</span>
+            <span class="dato">${esc(m.texto)}</span>
         </a>`).join('');
 }
 
