@@ -26,7 +26,9 @@ async function registrarUsuario(email, password, nombre = '') {
             if (usuarioExistente.confirmada === false) {
                 const tokenNuevo = crypto.randomBytes(32).toString('hex');
                 const caducaNueva = new Date(Date.now() + 24 * 60 * 60 * 1000);
-                await datos.guardarToken(email, tokenNuevo, caducaNueva);
+                // La contraseña nueva sustituye a la pendiente: el enlace nuevo es el único válido.
+                const passwordNueva = await bcrypt.hash(password, await bcrypt.genSalt(10));
+                await datos.guardarToken(email, tokenNuevo, caducaNueva, passwordNueva);
                 try {
                     await correo.enviarConfirmacion(email, tokenNuevo);
                 } catch (error) {

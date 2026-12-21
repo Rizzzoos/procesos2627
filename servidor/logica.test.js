@@ -3,6 +3,7 @@ const assert = require('node:assert');
 const mongoose = require('mongoose');
 require('dotenv').config(); // Cargamos los secretos para conectar a la BD
 const logica = require('./logica.js'); // Probamos la capa de lógica de negocio
+const datos = require('./datos.js');
 
 test('Batería de pruebas de Gestión de Usuarios (Dasna)', async (t) => {
     // 0. Conectar a la base de datos DE PRUEBAS (separada de la real): mismo
@@ -24,6 +25,17 @@ test('Batería de pruebas de Gestión de Usuarios (Dasna)', async (t) => {
         const resultado = await logica.registrarUsuario(emailTest, passwordTest);
         assert.strictEqual(resultado.exito, true);
         assert.ok(resultado.mensaje.includes('reenviado'), 'avisa de que se ha reenviado el correo');
+    });
+
+    await t.test('Prueba 2b: al registrarse de nuevo con un correo pendiente, la contraseña nueva es la que vale', async () => {
+        const emailNuevo = `pendiente_clave_${Date.now()}@universo.com`;
+        await logica.registrarUsuario(emailNuevo, 'PasswordA1');
+        const reenvio = await logica.registrarUsuario(emailNuevo, 'PasswordB2');
+        assert.strictEqual(reenvio.exito, true);
+        const cuenta = await datos.buscarPorEmail(emailNuevo);
+        assert.strictEqual((await logica.confirmarCuenta(cuenta.tokenConfirmacion)).exito, true);
+        assert.strictEqual((await logica.loginUsuario(emailNuevo, 'PasswordB2')).exito, true);
+        assert.strictEqual((await logica.loginUsuario(emailNuevo, 'PasswordA1')).exito, false);
     });
 
     // ===== HITO 4: confirmación de la cuenta por correo =====

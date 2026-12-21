@@ -230,10 +230,12 @@ async function confirmarCuenta(email) {
 }
 
 // Hito 4: guardar (o renovar) el token de confirmación de una cuenta pendiente
-async function guardarToken(email, token, caduca) {
+async function guardarToken(email, token, caduca, password) {
+    const cambios = { tokenConfirmacion: token, confirmacionCaduca: caduca };
+    if (password) cambios.password = password;
     return Usuario.findOneAndUpdate(
         { email },
-        { $set: { tokenConfirmacion: token, confirmacionCaduca: caduca } },
+        { $set: cambios },
         { new: true }
     );
 }
