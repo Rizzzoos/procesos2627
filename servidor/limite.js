@@ -32,4 +32,10 @@ function crearLimitador({ max = 10, ventanaMs = 15 * 60 * 1000 } = {}) {
     };
 }
 
-module.exports = { crearLimitador };
+// Cuántos proxies hay delante del servidor (en Cloud Run, uno). Express toma como
+// req.ip la dirección que añade ese proxy al final de X-Forwarded-For; las que van
+// antes las puede escribir el cliente, y con `true` cada petición podía inventarse
+// una IP nueva y saltarse el límite (issue #27).
+const PROXIES_DE_CONFIANZA = 1;
+
+module.exports = { crearLimitador, PROXIES_DE_CONFIANZA };
