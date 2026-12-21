@@ -15,13 +15,15 @@ const path = require('path');
 const cookieParser = require('cookie-parser'); // Permite leer cookies
 const { crearRouter } = require('./api.js');   // Capa API
 const logica = require('./logica.js');         // Capa lógica
+const { PROXIES_DE_CONFIANZA } = require('./limite.js');
 
 const app = express();
 
 // Middlewares generales
 // Límite de 12mb: la foto del ticket viaja en base64 dentro del JSON
-// Cloud Run va detrás de un proxy: así req.ip es la IP real del cliente (límite de login)
-app.set('trust proxy', true);
+// Cloud Run va detrás de un proxy: se confía solo en ese proxy, así req.ip es la IP
+// que él añade y no una que pueda escribir el cliente (límite de login, issue #27)
+app.set('trust proxy', PROXIES_DE_CONFIANZA);
 app.use(express.json({ limit: '12mb' }));
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, '../cliente'))); // El backend sirve el frontend (mismo origen)
