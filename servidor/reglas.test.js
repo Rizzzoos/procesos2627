@@ -125,3 +125,10 @@ test('Campos obligatorios de los registros de módulo (issue #24)', () => {
     assert.ok(v('comidas', { nombre: 'Tomate' }));
     assert.ok(v('__proto__', {}) === null, 'una clave rara no rompe nada');
 });
+
+test('El correo se guarda en minúsculas y sin espacios (issue #31)', () => {
+    assert.strictEqual(reglas.normalizarEmail('Ana@Ejemplo.COM'), 'ana@ejemplo.com');
+    assert.strictEqual(reglas.normalizarEmail('  ana@ejemplo.com '), 'ana@ejemplo.com');
+    assert.strictEqual(reglas.normalizarEmail('ana@ejemplo.com'), 'ana@ejemplo.com');
+    assert.strictEqual(reglas.normalizarEmail(undefined), undefined, 'si falta, lo rechaza la validación de siempre');
+});

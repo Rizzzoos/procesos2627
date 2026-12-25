@@ -13,6 +13,7 @@ const correo = require('./correo.js'); // Hito 4: envío de correos (servicio ex
 // Función 1: Solo para crear cuentas nuevas
 // Hito 4: la cuenta nace PENDIENTE y se envía un correo de confirmación.
 async function registrarUsuario(email, password, nombre = '') {
+    email = reglas.normalizarEmail(email);
     try {
         // Validaciones del registro (reglas de negocio)
         if (!password || password.length < 8) {
@@ -102,6 +103,7 @@ async function confirmarCuenta(token) {
 
 // Función 2: Solo para entrar en cuentas que ya existen
 async function loginUsuario(email, password) {
+    email = reglas.normalizarEmail(email);
     try {
         const usuarioExistente = await datos.buscarPorEmail(email);
         if (!usuarioExistente) {
@@ -121,7 +123,7 @@ async function loginUsuario(email, password) {
 
         if (contraseñaCorrecta) {
             console.log(`[LOG - SEGURIDAD] Inicio de sesión exitoso: ${email}`);
-            return { exito: true, mensaje: '¡Bienvenida de nuevo!', rol: usuarioExistente.rol };
+            return { exito: true, mensaje: '¡Bienvenida de nuevo!', rol: usuarioExistente.rol, email };
         } else {
             console.log(`[LOG - ALERTA] Intento de login fallido para: ${email}`);
             return { exito: false, error: 'Contraseña incorrecta. Inténtalo de nuevo.' };
@@ -145,6 +147,7 @@ const MENSAJE_RECUPERAR = 'Si hay una cuenta con ese correo, te hemos enviado un
 const hashToken = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
 async function solicitarRecuperacion(email) {
+    email = reglas.normalizarEmail(email);
     if (!esEmailValido(email)) return { exito: false, error: 'Escribe un correo válido.' };
     try {
         const usuario = await datos.buscarPorEmail(email);
@@ -219,6 +222,7 @@ async function listarUsuarios(rolSolicitante) {
 
 // 2. Comprobar estado de un usuario (solo administrador)
 async function comprobarEstado(email, rolSolicitante) {
+    email = reglas.normalizarEmail(email);
     if (rolSolicitante !== 'admin') {
         return { exito: false, error: 'Acceso denegado.' };
     }
@@ -232,6 +236,8 @@ async function comprobarEstado(email, rolSolicitante) {
 
 // 3. Eliminar usuario (Admin borra a cualquiera; Usuario normal solo a sí mismo)
 async function eliminarUsuario(emailAEliminar, emailSolicitante, rolSolicitante) {
+    emailAEliminar = reglas.normalizarEmail(emailAEliminar);
+    emailSolicitante = reglas.normalizarEmail(emailSolicitante);
     // Si NO es admin, y el email que quiere borrar NO es el suyo propio -> Bloqueo
     if (rolSolicitante !== 'admin' && emailAEliminar !== emailSolicitante) {
         console.log(`[LOG - ALERTA] Intento de borrado no autorizado por: ${emailSolicitante}`);
@@ -241,7 +247,7 @@ async function eliminarUsuario(emailAEliminar, emailSolicitante, rolSolicitante)
         await datos.eliminarPorEmail(emailAEliminar);
         await datos.borrarDatosDe(emailAEliminar); // sus módulos y registros también
         console.log(`[LOG - SEGURIDAD] Usuario eliminado: ${emailAEliminar} por ${emailSolicitante}`);
-        return { exito: true, mensaje: 'Usuario eliminado correctamente.' };
+        return { exito: true, mensaje: 'Usuario eliminado correctamente.', propia: emailAEliminar === emailSolicitante };
     } catch (error) {
         return { exito: false, error: 'Error al eliminar la cuenta.' };
     }
@@ -251,6 +257,7 @@ async function eliminarUsuario(emailAEliminar, emailSolicitante, rolSolicitante)
 // Es el mecanismo de creación del admin inicial: viene de las variables de
 // entorno ADMIN_EMAIL y ADMIN_PASSWORD. Si ya existe, no hace nada.
 async function asegurarAdmin(email, password) {
+    email = reglas.normalizarEmail(email);
     try {
         if (!email || !password) {
             console.log('[LOG - ADMIN] No hay ADMIN_EMAIL/ADMIN_PASSWORD definidos. Omitido.');
@@ -324,6 +331,7 @@ function puedeEliminar(actor, objetivo, administradores) {
 // La capa API ya ha validado el token con Google y nos da email y nombre.
 // Regla: si la cuenta no existe, se crea YA CONFIRMADA (Google ha verificado el correo).
 async function entrarConGoogle(email, nombre = '') {
+    email = reglas.normalizarEmail(email);
     try {
         let usuario = await datos.buscarPorEmail(email);
         if (!usuario) {

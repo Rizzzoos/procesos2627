@@ -38,6 +38,19 @@ test('Batería de pruebas de Gestión de Usuarios (Dasna)', async (t) => {
         assert.strictEqual((await logica.loginUsuario(emailNuevo, 'PasswordA1')).exito, false);
     });
 
+    await t.test('Prueba 2c: el mismo correo con otras mayúsculas es la misma cuenta (issue #31)', async () => {
+        const base = `mayusculas_${Date.now()}@universo.com`;
+        await logica.registrarUsuario(base, 'PasswordA1');
+        const otra = await logica.registrarUsuario(base.toUpperCase(), 'PasswordA1');
+        assert.ok(otra.mensaje && otra.mensaje.includes('reenviado'), 'no abre otra cuenta: reenvía el correo de la que ya hay');
+        const cuenta = await datos.buscarPorEmail(base);
+        assert.strictEqual(cuenta.email, base);
+        await logica.confirmarCuenta(cuenta.tokenConfirmacion);
+        const login = await logica.loginUsuario(`  ${base.toUpperCase()} `, 'PasswordA1');
+        assert.strictEqual(login.exito, true);
+        assert.strictEqual(login.email, base, 'la sesión lleva el correo en minúsculas');
+    });
+
     // ===== HITO 4: confirmación de la cuenta por correo =====
 
     await t.test('Hito4a: la cuenta nueva queda PENDIENTE y el login se rechaza con mensaje claro', async () => {

@@ -71,7 +71,7 @@ function crearRouter() {
         if (resultado.exito) {
             // Creamos la sesión y la guardamos en una cookie de alta seguridad
             const token = jwt.sign(
-                { email: email, rol: resultado.rol },
+                { email: resultado.email, rol: resultado.rol }, // el correo ya en minúsculas
                 process.env.JWT_SECRET,
                 { expiresIn: '2h' } // La sesión caduca a las 2 horas
             );
@@ -237,7 +237,7 @@ function crearRouter() {
 
         if (!resultado.exito) return res.status(403).json({ error: resultado.error });
         // Si se ha borrado a sí misma, se cierra también su sesión
-        if (req.params.email === req.usuario.email) res.clearCookie('sesion_dasna');
+        if (resultado.propia) res.clearCookie('sesion_dasna');
         res.status(200).json({ exito: true, mensaje: resultado.mensaje });
     });
 

@@ -558,7 +558,14 @@ function validarDatosModulo(clave, datos) {
     return validar ? validar(datos) : null;
 }
 
+// El correo se guarda y se busca siempre en minúsculas y sin espacios: para MongoDB
+// «Ana@x.com» y «ana@x.com» son textos distintos y abrían dos cuentas (issue #31).
+function normalizarEmail(email) {
+    return typeof email === 'string' ? email.trim().toLowerCase() : email;
+}
+
 module.exports = {
+    normalizarEmail,
     validarDatosModulo,
     analizarCiclo,
     SINTOMAS_CICLO,
