@@ -19,6 +19,8 @@ const usuarioSchema = new mongoose.Schema({
     // Recuperar contraseña: se guarda el HASH del token (no el token) y cuándo caduca
     tokenRecuperar: { type: String, default: undefined },
     recuperarCaduca: { type: Date, default: undefined },
+    // Último cambio de contraseña: las sesiones anteriores dejan de valer (issue #36)
+    passwordCambiadaEn: { type: Date, default: undefined },
     fechaRegistro: { type: Date, default: Date.now }
 });
 
@@ -259,7 +261,7 @@ async function restablecerPassword(email, password) {
     return Usuario.findOneAndUpdate(
         { email },
         {
-            $set: { password, confirmada: true },
+            $set: { password, confirmada: true, passwordCambiadaEn: new Date() },
             $unset: { tokenRecuperar: '', recuperarCaduca: '', tokenConfirmacion: '', confirmacionCaduca: '' }
         },
         { new: true }

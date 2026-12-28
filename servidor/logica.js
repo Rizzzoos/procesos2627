@@ -192,6 +192,15 @@ async function restablecerPassword(token, password) {
     }
 }
 
+// ¿Sigue valiendo esta sesión? La firma y la caducidad ya las ha mirado la capa API; aquí
+// se mira que la cuenta exista y que no haya cambiado la contraseña después (issue #36).
+// El rol sale de la base de datos: si se quita el de admin, se nota en la siguiente petición.
+async function comprobarSesion(email, iat) {
+    const usuario = await datos.buscarPorEmail(email);
+    if (!usuario || reglas.sesionAnteriorAlCambio(iat, usuario.passwordCambiadaEn)) return { exito: false };
+    return { exito: true, rol: usuario.rol };
+}
+
 // Regla de estado (spec §4.2): una cuenta está ACTIVA si está confirmada
 // (por correo o por Google) y no se ha eliminado; si no, está PENDIENTE.
 // Las cuentas antiguas no tienen el campo y cuentan como confirmadas.
@@ -884,6 +893,7 @@ module.exports = {
     loginUsuario,
     solicitarRecuperacion,
     restablecerPassword,
+    comprobarSesion,
     listarUsuarios,
     comprobarEstado,
     estadoDe,

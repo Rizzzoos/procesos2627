@@ -245,6 +245,25 @@ test('Batería de pruebas de Gestión de Usuarios (Dasna)', async (t) => {
         assert.strictEqual((await logica.solicitarRecuperacion('no-es-email')).exito, false);
     });
 
+    await t.test('Recuperar 4: al cambiar la contraseña, las sesiones anteriores dejan de valer (issue #36)', async () => {
+        const crypto = require('node:crypto');
+        const email = `sesiones_${Date.now()}@universo.com`;
+        await logica.registrarUsuario(email, 'PasswordA1');
+        const ahora = () => Math.floor(Date.now() / 1000);
+        const antigua = ahora() - 60;
+        assert.deepStrictEqual(await logica.comprobarSesion(email, antigua), { exito: true, rol: 'usuario' });
+
+        const token = crypto.randomBytes(32).toString('hex');
+        await datos.guardarTokenRecuperar(email, crypto.createHash('sha256').update(token).digest('hex'), new Date(Date.now() + 60000));
+        assert.strictEqual((await logica.restablecerPassword(token, 'PasswordB2')).exito, true);
+
+        assert.strictEqual((await logica.comprobarSesion(email, antigua)).exito, false, 'la sesión de antes ya no vale');
+        assert.strictEqual((await logica.comprobarSesion(email, ahora())).exito, true, 'la nueva sí');
+
+        await logica.eliminarUsuario(email, email, 'usuario');
+        assert.strictEqual((await logica.comprobarSesion(email, ahora())).exito, false, 'una cuenta borrada no tiene sesión');
+    });
+
     // Limpieza: Borramos los usuarios de prueba y desconectamos
     await mongoose.connection.collection('usuarios').deleteOne({ email: emailTest });
     await mongoose.connection.collection('usuarios').deleteOne({ email: emailGoogle });
