@@ -321,6 +321,7 @@ async function fichaEstudio(cont) {
                             ${d.notas ? `<p class="recap-dato">${esc(d.notas)}</p>` : ''}
                             <div class="fila-botones">
                                 <button class="boton-suave" data-editar="${x.id}">Editar</button>
+                                <button class="boton-suave" data-duplicar="${x.id}">Duplicar</button>
                                 <button class="boton-peligro" data-borrar="${x.id}">Borrar</button>
                             </div>
                         </div>` : ''}
@@ -369,6 +370,8 @@ async function fichaEstudio(cont) {
         }));
         env.querySelectorAll('[data-editar]').forEach((b) => b.addEventListener('click', () =>
             formulario(lista.find((x) => x.id === b.dataset.editar))));
+        env.querySelectorAll('[data-duplicar]').forEach((b) => b.addEventListener('click', () =>
+            formulario(null, null, lista.find((x) => x.id === b.dataset.duplicar))));
         env.querySelectorAll('[data-borrar]').forEach((b) => b.addEventListener('click', async () => {
             const res = await rest.borrarRegistro('estudio', b.dataset.borrar);
             if (!res.exito) return aviso(res.error || 'No se pudo borrar.', 'error');
@@ -387,13 +390,24 @@ async function fichaEstudio(cont) {
         });
     };
 
-    const formulario = (reg, pre = null) => {
-        const d = (reg && reg.datos) || (pre ? { tipo: pre.tipo, titulo: pre.titulo, asignatura: pre.asignatura } : { tipo: 'examen' });
+    // Con `copia` (issue #28) se abre como nuevo, relleno con los datos de otro registro
+    const formulario = (reg, pre = null, copia = null) => {
+        const d = (reg && reg.datos) || (copia && { ...copia.datos })
+            || (pre ? { tipo: pre.tipo, titulo: pre.titulo, asignatura: pre.asignatura } : { tipo: 'examen' });
         let tipo = d.tipo;
-        let recordatorios = (d.recordatorios || []).slice();
-        let temas = (d.temas || []).slice();
-        let plan = (d.plan || []).slice();
-        const m = abrirModal(reg ? 'Editar' : 'Añadir', `
+        // Se copia cada elemento para no tocar los del registro original
+        let recordatorios = (d.recordatorios || []).map((r) => ({ ...r }));
+        let temas = (d.temas || []).map((t) => ({ ...t }));
+        let plan = (d.plan || []).map((p) => ({ ...p }));
+        const fechaOriginal = copia ? claveDia(copia.fecha) : '';
+        // Lo copiado se mueve los mismos días que la fecha; lo que se añada después, no
+        const diaOriginal = new Map(copia ? [...recordatorios, ...plan].map((x) => [x, x.dia]) : []);
+        const fechaInicial = () => {
+            if (reg) return claveDia(reg.fecha);
+            if (copia && sumarDias(fechaOriginal, 7) > hoyClave()) return sumarDias(fechaOriginal, 7);
+            return pre && pre.fecha > hoyClave() ? pre.fecha : sumarDias(hoyClave(), 7);
+        };
+        const m = abrirModal(reg ? 'Editar' : (copia ? 'Duplicar' : 'Añadir'), `
             <label class="etiqueta">Tipo</label>
             <div class="periodo-toggle" id="es-tipo">
                 ${TIPOS_ESTUDIO.map(([v, t]) => `<button type="button" data-v="${v}" class="${tipo === v ? 'activo' : ''}">${t}</button>`).join('')}
@@ -401,7 +415,7 @@ async function fichaEstudio(cont) {
             <div class="est-form-dos">
                 <div><label class="etiqueta">Título</label><input class="entrada" id="es-titulo" value="${esc(d.titulo)}" placeholder="Ej: Parcial 1" autocomplete="off"></div>
                 <div><label class="etiqueta">Asignatura</label><input class="entrada" id="es-asig" value="${esc(d.asignatura)}" placeholder="Ej: Procesos" autocomplete="off"></div>
-                <div><label class="etiqueta" id="es-fecha-lbl">Fecha</label><input class="entrada" id="es-fecha" type="date" value="${reg ? claveDia(reg.fecha) : (pre && pre.fecha > hoyClave() ? pre.fecha : sumarDias(hoyClave(), 7))}"></div>
+                <div><label class="etiqueta" id="es-fecha-lbl">Fecha</label><input class="entrada" id="es-fecha" type="date" value="${fechaInicial()}"></div>
             </div>
             <label class="etiqueta" style="margin-top:0.9rem">Recordatorios</label>
             <div class="est-rapidos">
@@ -473,6 +487,16 @@ async function fichaEstudio(cont) {
             });
         };
 
+        // Al duplicar, los recordatorios y el plan copiados siguen a la fecha nueva
+        const moverCopiados = () => {
+            if (!copia || !fechaVal()) return;
+            const dias = Math.round((desdeClaveDia(fechaVal()) - desdeClaveDia(fechaOriginal)) / 86400000);
+            diaOriginal.forEach((dia, x) => { x.dia = sumarDias(dia, dias); });
+            pintarRecs();
+            pintarTemas();
+        };
+        c.querySelector('#es-fecha').addEventListener('change', moverCopiados);
+
         c.querySelectorAll('#es-tipo button').forEach((b) => b.addEventListener('click', () => {
             tipo = b.dataset.v;
             c.querySelectorAll('#es-tipo button').forEach((x) => x.classList.toggle('activo', x === b));
@@ -497,13 +521,16 @@ async function fichaEstudio(cont) {
             const titulo = c.querySelector('#es-titulo').value.trim();
             if (!titulo) return aviso('Ponle un título.', 'error');
             if (!fechaVal()) return aviso('Pon la fecha.', 'error');
+            // De lo copiado no se guarda lo que caiga en días que ya han pasado
+            const vale = (x) => !diaOriginal.has(x) || x.dia >= hoyClave();
+            const quitados = [...recordatorios, ...(tipo === 'examen' ? plan : [])].filter((x) => !vale(x)).length;
             const datos = {
                 tipo,
                 titulo,
                 asignatura: c.querySelector('#es-asig').value.trim(),
-                recordatorios,
+                recordatorios: recordatorios.filter(vale),
                 temas: tipo === 'examen' ? temas : [],
-                plan: tipo === 'examen' ? plan : [],
+                plan: tipo === 'examen' ? plan.filter(vale) : [],
                 horasDia: d.horasDia || 2,
                 notas: c.querySelector('#es-notas').value.trim()
             };
@@ -511,11 +538,12 @@ async function fichaEstudio(cont) {
             if (!res.exito) return aviso(res.error || 'No se pudo guardar.', 'error');
             m.cerrar();
             if (typeof registrosCal !== 'undefined') registrosCal = null;   // que el calendario del panel lo vea
-            aviso('Guardado');
+            aviso(quitados ? `Guardado sin ${quitados === 1 ? 'un aviso que caía en un día pasado' : `${quitados} avisos que caían en días pasados`}` : 'Guardado');
             render();
         });
         pintarRecs();
         pintarTemas();
+        moverCopiados();
     };
 
     await render();
