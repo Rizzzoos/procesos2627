@@ -132,3 +132,13 @@ test('El correo se guarda en minúsculas y sin espacios (issue #31)', () => {
     assert.strictEqual(reglas.normalizarEmail('ana@ejemplo.com'), 'ana@ejemplo.com');
     assert.strictEqual(reglas.normalizarEmail(undefined), undefined, 'si falta, lo rechaza la validación de siempre');
 });
+
+test('Una sesión anterior al cambio de contraseña no vale (issue #36)', () => {
+    const cambio = new Date('2026-12-28T10:00:00.900Z');
+    const seg = Math.floor(cambio.getTime() / 1000);
+    assert.strictEqual(reglas.sesionAnteriorAlCambio(seg - 1, cambio), true);
+    assert.strictEqual(reglas.sesionAnteriorAlCambio(seg, cambio), false, 'login en el mismo segundo del cambio');
+    assert.strictEqual(reglas.sesionAnteriorAlCambio(seg + 1, cambio), false);
+    assert.strictEqual(reglas.sesionAnteriorAlCambio(undefined, cambio), true, 'sin fecha de creación no se acepta');
+    assert.strictEqual(reglas.sesionAnteriorAlCambio(seg, undefined), false, 'nunca ha cambiado la contraseña');
+});

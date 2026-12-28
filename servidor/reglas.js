@@ -564,7 +564,16 @@ function normalizarEmail(email) {
     return typeof email === 'string' ? email.trim().toLowerCase() : email;
 }
 
+// ¿La sesión se abrió antes del último cambio de contraseña? (issue #36)
+// `iat` del JWT va en segundos enteros: la fecha del cambio se redondea igual, para no
+// rechazar un login hecho en el mismo segundo. Sin fecha, nunca se ha cambiado.
+function sesionAnteriorAlCambio(iat, cambiadaEn) {
+    if (!cambiadaEn) return false;
+    return !(iat >= Math.floor(new Date(cambiadaEn).getTime() / 1000));
+}
+
 module.exports = {
+    sesionAnteriorAlCambio,
     normalizarEmail,
     validarDatosModulo,
     analizarCiclo,

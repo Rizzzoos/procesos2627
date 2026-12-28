@@ -34,17 +34,28 @@ function demasiados(res, minutos) {
 }
 
 // Middleware "Guardaespaldas". Comprueba la cookie antes de dejar pasar.
-function protegerRuta(req, res, next) {
+async function protegerRuta(req, res, next) {
     const token = req.cookies.sesion_dasna;
     if (!token) return res.status(401).json({ error: 'No autorizado. Inicia sesión.' });
 
+    let decodificado;
     try {
-        const decodificado = jwt.verify(token, process.env.JWT_SECRET);
-        req.usuario = decodificado; // Guardamos los datos del usuario (email y rol)
-        next();
+        decodificado = jwt.verify(token, process.env.JWT_SECRET);
     } catch (error) {
-        res.status(401).json({ error: 'Sesión inválida o caducada.' });
+        return res.status(401).json({ error: 'Sesión inválida o caducada.' });
     }
+
+    let sesion;
+    try {
+        sesion = await logica.comprobarSesion(decodificado.email, decodificado.iat);
+    } catch (error) {
+        // Fallo de la base de datos: no se deja pasar, pero la sesión no tiene la culpa
+        return res.status(503).json({ error: 'No se pudo comprobar la sesión. Inténtalo de nuevo.' });
+    }
+    if (!sesion.exito) return res.status(401).json({ error: 'Sesión inválida o caducada.' });
+
+    req.usuario = { ...decodificado, rol: sesion.rol }; // email del token, rol de la base de datos
+    next();
 }
 
 function crearRouter() {
