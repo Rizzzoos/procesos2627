@@ -1424,3 +1424,6 @@ body { animation-duration: 120s; letter-spacing: -0.005em; }
     text-transform: uppercase;
     color: var(--texto-suave);
 }
+
+/* Verificación en dos pasos: clave y códigos de recuperación */
+.clave-2fa { font-family: monospace; font-size: 1.05rem; letter-spacing: 0.06em; line-height: 1.7; overflow-wrap: anywhere; user-select: all; }

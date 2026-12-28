@@ -8,6 +8,7 @@ const crypto = require('node:crypto'); // Hito 4: tokens de confirmación
 const mongoose = require('mongoose');  // Hitos 5: validación de ObjectId
 const datos = require('./datos.js');
 const reglas = require('./reglas.js'); // Sprint 2: reglas de los módulos (PBI-27)
+const totp = require('./totp.js');     // Verificación en dos pasos (issue #30)
 const correo = require('./correo.js'); // Hito 4: envío de correos (servicio externo)
 
 // Función 1: Solo para crear cuentas nuevas
@@ -121,6 +122,10 @@ async function loginUsuario(email, password) {
         // Comparar la contraseña introducida con el hash de la base de datos
         const contraseñaCorrecta = await bcrypt.compare(password, usuarioExistente.password);
 
+        // Con la verificación en dos pasos, la contraseña no basta: falta el código
+        if (contraseñaCorrecta && usuarioExistente.totpActivo) {
+            return { exito: true, requiere2fa: true, email };
+        }
         if (contraseñaCorrecta) {
             console.log(`[LOG - SEGURIDAD] Inicio de sesión exitoso: ${email}`);
             return { exito: true, mensaje: '¡Bienvenida de nuevo!', rol: usuarioExistente.rol, email };
@@ -199,6 +204,98 @@ async function comprobarSesion(email, iat) {
     const usuario = await datos.buscarPorEmail(email);
     if (!usuario || reglas.sesionAnteriorAlCambio(iat, usuario.passwordCambiadaEn)) return { exito: false };
     return { exito: true, rol: usuario.rol };
+}
+
+// ============================================================
+// VERIFICACIÓN EN DOS PASOS (issue #30)
+// Opcional. Activar: iniciarTotp da el secreto y confirmarTotp lo activa con
+// un código válido. Entrar: loginUsuario comprueba la contraseña y
+// segundoPaso el código. Quien entra con Google no pasa por aquí.
+// ============================================================
+const ERROR_CODIGO = 'Código incorrecto o ya usado.';
+const ERROR_2FA = 'No se pudo completar la verificación en dos pasos.';
+
+async function estadoTotp(email) {
+    try {
+        const u = await datos.buscarPorEmail(email);
+        if (!u) return { exito: false, error: 'La cuenta no existe.' };
+        return { exito: true, activo: !!u.totpActivo, codigosRestantes: u.totpActivo ? (u.totpRecuperacion || []).length : 0 };
+    } catch (error) {
+        return { exito: false, error: ERROR_2FA };
+    }
+}
+
+async function iniciarTotp(email) {
+    try {
+        const secreto = totp.nuevoSecreto();
+        const guardado = await datos.guardarTotpPendiente(email, totp.cifrar(secreto));
+        if (!guardado) return { exito: false, error: 'La verificación en dos pasos ya está activada.' };
+        return { exito: true, secreto, url: totp.urlOtpauth(email, secreto) };
+    } catch (error) {
+        return { exito: false, error: ERROR_2FA };
+    }
+}
+
+// Devuelve los códigos de recuperación: es la única vez que se ven
+async function confirmarTotp(email, codigo) {
+    try {
+        const u = await datos.buscarPorEmail(email);
+        if (!u || u.totpActivo || !u.totpPendiente) return { exito: false, error: 'Empieza la activación otra vez.' };
+        const paso = totp.comprobarCodigo(totp.descifrar(u.totpPendiente), totp.limpiarCodigo(codigo));
+        if (paso === null) return { exito: false, error: 'Código incorrecto. Comprueba que el móvil tiene bien la hora.' };
+        const codigos = totp.nuevosCodigosRecuperacion();
+        const activada = await datos.activarTotp(email, u.totpPendiente, paso, codigos.map(totp.hashCodigo));
+        if (!activada) return { exito: false, error: 'Empieza la activación otra vez.' };
+        console.log(`[LOG - SEGURIDAD] Verificación en dos pasos activada: ${email}`);
+        return { exito: true, codigos };
+    } catch (error) {
+        return { exito: false, error: ERROR_2FA };
+    }
+}
+
+// Gasta un código de la app (6 dígitos) o uno de recuperación. true si valía.
+async function gastarCodigo(usuario, codigo) {
+    const limpio = totp.limpiarCodigo(codigo);
+    if (/^\d{6}$/.test(limpio)) {
+        const paso = totp.comprobarCodigo(totp.descifrar(usuario.totpSecreto), limpio);
+        return paso !== null && !!(await datos.gastarPasoTotp(usuario.email, paso));
+    }
+    if (limpio.length !== 10) return false;
+    return !!(await datos.gastarCodigoRecuperacion(usuario.email, totp.hashCodigo(limpio)));
+}
+
+// `iat`: cuándo se comprobó la contraseña. Si se ha cambiado después, ya no vale.
+async function segundoPaso(email, codigo, iat) {
+    try {
+        const u = await datos.buscarPorEmail(email);
+        if (!u || !u.totpActivo || reglas.sesionAnteriorAlCambio(iat, u.passwordCambiadaEn)) {
+            return { exito: false, error: 'Vuelve a iniciar sesión.' };
+        }
+        if (!(await gastarCodigo(u, codigo))) {
+            console.log(`[LOG - ALERTA] Código de verificación incorrecto para: ${email}`);
+            return { exito: false, error: ERROR_CODIGO };
+        }
+        console.log(`[LOG - SEGURIDAD] Inicio de sesión en dos pasos: ${email}`);
+        return { exito: true, mensaje: '¡Bienvenida de nuevo!', email, rol: u.rol };
+    } catch (error) {
+        return { exito: false, error: ERROR_2FA };
+    }
+}
+
+async function desactivarTotp(email, password, codigo) {
+    try {
+        const u = await datos.buscarPorEmail(email);
+        if (!u || !u.totpActivo) return { exito: false, error: 'La verificación en dos pasos no está activada.' };
+        if (typeof password !== 'string' || !(await bcrypt.compare(password, u.password))) {
+            return { exito: false, error: 'Contraseña incorrecta.' };
+        }
+        if (!(await gastarCodigo(u, codigo))) return { exito: false, error: ERROR_CODIGO };
+        await datos.quitarTotp(email);
+        console.log(`[LOG - SEGURIDAD] Verificación en dos pasos desactivada: ${email}`);
+        return { exito: true };
+    } catch (error) {
+        return { exito: false, error: ERROR_2FA };
+    }
 }
 
 // Regla de estado (spec §4.2): una cuenta está ACTIVA si está confirmada
@@ -894,6 +991,11 @@ module.exports = {
     solicitarRecuperacion,
     restablecerPassword,
     comprobarSesion,
+    estadoTotp,
+    iniciarTotp,
+    confirmarTotp,
+    segundoPaso,
+    desactivarTotp,
     listarUsuarios,
     comprobarEstado,
     estadoDe,

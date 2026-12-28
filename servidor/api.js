@@ -9,6 +9,7 @@ const jwt = require('jsonwebtoken');
 const logica = require('./logica.js');
 const oauth = require('./oauth.js'); // Hito 4: inicio de sesión con Google
 const ticket = require('./ticket.js'); // Foto al ticket: lectura con IA (Gemini)
+const totp = require('./totp.js'); // Clave propia para el token de reto (issue #30)
 const { crearLimitador } = require('./limite.js');
 const push = require('./push.js'); // Web Push (PBI-24)
 const crypto = require('crypto');
@@ -19,15 +20,26 @@ const limiteLogin = crearLimitador({ max: 10, ventanaMs: 15 * 60 * 1000 });
 // Recuperar contraseña manda correos: como mucho 5 peticiones cada 15 min por IP
 const limiteRecuperar = crearLimitador({ max: 5, ventanaMs: 15 * 60 * 1000 });
 
+// Códigos de verificación en dos pasos: 5 intentos por cuenta cada 15 min
+const limite2fa = crearLimitador({ max: 5, ventanaMs: 15 * 60 * 1000 });
+
+// Lo que dura una sesión: lo mismo para la cookie que para el JWT
+const SESION_SEGUNDOS = 2 * 60 * 60;
+
 // Opciones de la cookie de sesión, las mismas en el login con contraseña y en el de Google.
 // secure solo en producción (Cloud Run va por https; en local se prueba con http).
-// maxAge coincide con la caducidad del JWT (expiresIn: '2h').
 const OPCIONES_COOKIE = {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 2 * 60 * 60 * 1000,
+    maxAge: SESION_SEGUNDOS * 1000,
 };
+
+// Crear la sesión: JWT firmado dentro de la cookie
+function abrirSesion(res, { email, rol }) {
+    const token = jwt.sign({ email, rol }, process.env.JWT_SECRET, { expiresIn: SESION_SEGUNDOS });
+    res.cookie('sesion_dasna', token, OPCIONES_COOKIE);
+}
 
 function demasiados(res, minutos) {
     res.status(429).json({ error: `Demasiados intentos. Vuelve a probar en ${minutos} min.` });
@@ -41,6 +53,8 @@ async function protegerRuta(req, res, next) {
     let decodificado;
     try {
         decodificado = jwt.verify(token, process.env.JWT_SECRET);
+        // Un token hecho para otra cosa (el reto de los dos pasos) no es una sesión
+        if (decodificado.proposito) throw new Error('No es un token de sesión');
     } catch (error) {
         return res.status(401).json({ error: 'Sesión inválida o caducada.' });
     }
@@ -76,21 +90,68 @@ function crearRouter() {
         const permiso = limiteLogin.comprobar(req.ip);
         if (!permiso.permitido) return demasiados(res, permiso.minutos);
         const resultado = await logica.loginUsuario(email, password);
-        if (resultado.exito) limiteLogin.exito(req.ip);
-        else limiteLogin.fallo(req.ip);
-
-        if (resultado.exito) {
-            // Creamos la sesión y la guardamos en una cookie de alta seguridad
-            const token = jwt.sign(
-                { email: resultado.email, rol: resultado.rol }, // el correo ya en minúsculas
-                process.env.JWT_SECRET,
-                { expiresIn: '2h' } // La sesión caduca a las 2 horas
-            );
-            res.cookie('sesion_dasna', token, OPCIONES_COOKIE);
-            res.status(200).json({ mensaje: resultado.mensaje });
-        } else {
-            res.status(400).json({ error: resultado.error });
+        if (!resultado.exito) {
+            limiteLogin.fallo(req.ip);
+            return res.status(400).json({ error: resultado.error });
         }
+        if (resultado.requiere2fa) {
+            // Todavía no hay sesión: solo un token de 5 min que sirve para mandar el código
+            const reto = jwt.sign({ email: resultado.email, proposito: '2fa' }, totp.claveDerivada('reto-2fa'), { expiresIn: '5m' });
+            return res.status(200).json({ requiere2fa: true, reto });
+        }
+        limiteLogin.exito(req.ip);
+        abrirSesion(res, resultado); // el correo ya en minúsculas
+        res.status(200).json({ mensaje: resultado.mensaje });
+    });
+
+    // Segundo paso del login: el código de la app o uno de recuperación
+    router.post('/login/2fa', async (req, res) => {
+        const { reto, codigo } = req.body || {};
+        let datosReto;
+        try {
+            datosReto = jwt.verify(reto, totp.claveDerivada('reto-2fa'));
+        } catch (error) {
+            return res.status(401).json({ error: 'Ha pasado demasiado tiempo. Vuelve a iniciar sesión.' });
+        }
+        const permiso = limite2fa.comprobar(datosReto.email);
+        if (!permiso.permitido) return demasiados(res, permiso.minutos);
+        limite2fa.fallo(datosReto.email); // se cuenta antes de mirar, para que no se cuelen varios a la vez
+        const resultado = await logica.segundoPaso(datosReto.email, codigo, datosReto.iat);
+        if (!resultado.exito) return res.status(401).json({ error: resultado.error });
+        limite2fa.exito(datosReto.email);
+        limiteLogin.exito(req.ip);
+        abrirSesion(res, resultado);
+        res.status(200).json({ mensaje: resultado.mensaje });
+    });
+
+    // Activar, consultar y quitar la verificación en dos pasos (issue #30)
+    router.get('/2fa', protegerRuta, async (req, res) => {
+        const r = await logica.estadoTotp(req.usuario.email);
+        if (r.exito) res.status(200).json({ activo: r.activo, codigosRestantes: r.codigosRestantes });
+        else res.status(400).json({ error: r.error });
+    });
+
+    router.post('/2fa/iniciar', protegerRuta, async (req, res) => {
+        const r = await logica.iniciarTotp(req.usuario.email);
+        if (r.exito) res.status(200).json({ secreto: r.secreto, url: r.url });
+        else res.status(400).json({ error: r.error });
+    });
+
+    router.post('/2fa/confirmar', protegerRuta, async (req, res) => {
+        const r = await logica.confirmarTotp(req.usuario.email, (req.body || {}).codigo);
+        if (r.exito) res.status(200).json({ codigos: r.codigos });
+        else res.status(400).json({ error: r.error });
+    });
+
+    router.post('/2fa/desactivar', protegerRuta, async (req, res) => {
+        const { password, codigo } = req.body || {};
+        const permiso = limite2fa.comprobar(req.usuario.email);
+        if (!permiso.permitido) return demasiados(res, permiso.minutos);
+        limite2fa.fallo(req.usuario.email);
+        const r = await logica.desactivarTotp(req.usuario.email, password, codigo);
+        if (!r.exito) return res.status(400).json({ error: r.error });
+        limite2fa.exito(req.usuario.email);
+        res.status(200).json({ mensaje: 'Verificación en dos pasos desactivada.' });
     });
 
     // ========================================================
@@ -198,12 +259,7 @@ function crearRouter() {
             if (!resultado.exito) return fallo('oauth_fallo');
 
             // Misma sesión que el login con contraseña
-            const token = jwt.sign(
-                { email: resultado.email, rol: resultado.rol },
-                process.env.JWT_SECRET,
-                { expiresIn: '2h' }
-            );
-            res.cookie('sesion_dasna', token, OPCIONES_COOKIE);
+            abrirSesion(res, resultado);
             res.redirect('/app.html');
         } catch (error) {
             return fallo('oauth_fallo');

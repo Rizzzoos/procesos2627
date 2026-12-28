@@ -271,6 +271,19 @@
             <div id="mensajeRegistro" style="margin-top: 15px; font-weight: bold; text-align: center;"></div>
         </form>
 
+        <!-- FORMULARIO: segundo paso del login (cuentas con verificación en dos pasos) -->
+        <form id="formCodigo" class="oculto" autocomplete="off" onsubmit="event.preventDefault(); enviarCodigo();">
+            <h2 class="titulo-form">Verificación en dos pasos</h2>
+            <p class="texto-form">Escribe el código de 6 cifras de tu app de códigos o uno de tus códigos de recuperación.</p>
+            <div class="form-group">
+                <label for="cod-codigo">Código</label>
+                <input type="text" id="cod-codigo" placeholder="123456" autocomplete="one-time-code" autocapitalize="characters" maxlength="20" required>
+            </div>
+            <button type="submit" class="btn-primario" id="cod-enviar">Entrar</button>
+            <div id="mensajeCodigo" class="mensaje-form" role="status"></div>
+            <div class="fila-volver"><button type="button" class="enlace-suave" onclick="mostrarLogin()">Volver a iniciar sesión</button></div>
+        </form>
+
         <!-- FORMULARIO: Recuperar contraseña (pedir el enlace) -->
         <form id="formRecuperar" class="oculto" autocomplete="off" onsubmit="event.preventDefault(); pedirRecuperacion();">
             <h2 class="titulo-form">Recuperar contraseña</h2>

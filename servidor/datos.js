@@ -21,6 +21,13 @@ const usuarioSchema = new mongoose.Schema({
     recuperarCaduca: { type: Date, default: undefined },
     // Último cambio de contraseña: las sesiones anteriores dejan de valer (issue #36)
     passwordCambiadaEn: { type: Date, default: undefined },
+    // Verificación en dos pasos (issue #30). Los secretos van cifrados y de los
+    // códigos de recuperación solo se guarda el hash.
+    totpActivo: { type: Boolean, default: false },
+    totpSecreto: { type: String, default: undefined },
+    totpPendiente: { type: String, default: undefined },   // hasta que se confirma con un código
+    totpUltimoPaso: { type: Number, default: undefined },  // para que un código no valga dos veces
+    totpRecuperacion: { type: [String], default: undefined },
     fechaRegistro: { type: Date, default: Date.now }
 });
 
@@ -268,7 +275,45 @@ async function restablecerPassword(email, password) {
     );
 }
 
+// --- Verificación en dos pasos (issue #30) ---
+async function guardarTotpPendiente(email, secretoCifrado) {
+    return Usuario.findOneAndUpdate({ email, totpActivo: { $ne: true } }, { $set: { totpPendiente: secretoCifrado } });
+}
+
+// Solo activa si el secreto pendiente sigue siendo el que se ha comprobado
+async function activarTotp(email, secretoCifrado, paso, hashes) {
+    return Usuario.findOneAndUpdate(
+        { email, totpActivo: { $ne: true }, totpPendiente: secretoCifrado },
+        {
+            $set: { totpActivo: true, totpSecreto: secretoCifrado, totpUltimoPaso: paso, totpRecuperacion: hashes },
+            $unset: { totpPendiente: '' }
+        }
+    );
+}
+
+// Gastar un código es una sola operación: si llegan dos peticiones con el mismo,
+// solo una encuentra el documento. Devuelven null si ya estaba gastado.
+async function gastarPasoTotp(email, paso) {
+    return Usuario.findOneAndUpdate({ email, totpActivo: true, totpUltimoPaso: { $lt: paso } }, { $set: { totpUltimoPaso: paso } });
+}
+
+async function gastarCodigoRecuperacion(email, hash) {
+    return Usuario.findOneAndUpdate({ email, totpActivo: true, totpRecuperacion: hash }, { $pull: { totpRecuperacion: hash } });
+}
+
+async function quitarTotp(email) {
+    return Usuario.findOneAndUpdate(
+        { email },
+        { $set: { totpActivo: false }, $unset: { totpSecreto: '', totpPendiente: '', totpUltimoPaso: '', totpRecuperacion: '' } }
+    );
+}
+
 module.exports = {
+    guardarTotpPendiente,
+    activarTotp,
+    gastarPasoTotp,
+    gastarCodigoRecuperacion,
+    quitarTotp,
     crearUsuario,
     buscarPorEmail,
     listarTodos,
