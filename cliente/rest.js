@@ -6,11 +6,11 @@
 // --- Cambiar entre pestañas de Iniciar sesión / Crear cuenta ---
 // Formularios de la portada: solo uno visible a la vez
 function soloFormulario(id) {
-    ['formLogin', 'formRegistro', 'formRecuperar', 'formRestablecer'].forEach((f) => {
+    ['formLogin', 'formRegistro', 'formRecuperar', 'formRestablecer', 'formCodigo'].forEach((f) => {
         const el = document.getElementById(f);
         if (el) el.classList.toggle('oculto', f !== id);
     });
-    ['mensaje', 'mensajeRegistro', 'mensajeRecuperar', 'mensajeRestablecer'].forEach((m) => {
+    ['mensaje', 'mensajeRegistro', 'mensajeRecuperar', 'mensajeRestablecer', 'mensajeCodigo'].forEach((m) => {
         const el = document.getElementById(m);
         if (el) el.textContent = '';
     });
@@ -58,7 +58,9 @@ async function enviarDatos(ruta) {
 
         const resultado = await res.json();
 
-        if (res.ok) {
+        if (res.ok && resultado.requiere2fa) {
+            mostrarCodigo(resultado.reto);
+        } else if (res.ok) {
             // Si el login es correcto, vamos al panel de la app
             window.location.href = '/app.html';
         } else {
@@ -70,6 +72,27 @@ async function enviarDatos(ruta) {
         mensajeDiv.textContent = 'Error de conexión con el servidor.';
         mensajeDiv.style.color = '#fb7185';
     }
+}
+
+// --- Segundo paso: el código de la verificación en dos pasos ---
+let retoLogin = ''; // token de 5 min que demuestra que la contraseña era correcta
+
+function mostrarCodigo(reto) {
+    retoLogin = reto;
+    soloFormulario('formCodigo');
+    const campo = document.getElementById('cod-codigo');
+    campo.value = '';
+    campo.focus();
+}
+
+async function enviarCodigo() {
+    const codigo = document.getElementById('cod-codigo').value;
+    const boton = document.getElementById('cod-enviar');
+    boton.disabled = true;
+    const r = await peticionJson('/api/login/2fa', { method: 'POST', body: JSON.stringify({ reto: retoLogin, codigo }) });
+    boton.disabled = false;
+    if (r.error) return pintarMensaje('mensajeCodigo', r.error, false);
+    window.location.href = '/app.html';
 }
 
 // --- Crear cuenta ---
@@ -227,6 +250,12 @@ async function obtenerSesion() {
     return r && r.email ? r : null;
 }
 
+// Verificación en dos pasos (issue #30)
+const estado2fa = () => peticionJson('/api/2fa');
+const iniciar2fa = () => peticionJson('/api/2fa/iniciar', { method: 'POST' });
+const confirmar2fa = (codigo) => peticionJson('/api/2fa/confirmar', { method: 'POST', body: JSON.stringify({ codigo }) });
+const desactivar2fa = (password, codigo) => peticionJson('/api/2fa/desactivar', { method: 'POST', body: JSON.stringify({ password, codigo }) });
+
 async function cerrarSesionApp() {
     await peticionJson('/api/logout', { method: 'POST' });
     window.location.href = '/index.html';
@@ -361,6 +390,10 @@ const rest = {
     borrarRegistro,
     listarUsuarios,
     estadoUsuario,
+    estado2fa,
+    iniciar2fa,
+    confirmar2fa,
+    desactivar2fa,
     eliminarUsuario,
     leerTicket,
     regla,

@@ -147,6 +147,7 @@ function alternarMenuCuenta(boton) {
     menu.innerHTML = `
         <button type="button" role="menuitem" data-accion="modulos">Elegir módulos</button>
         <button type="button" role="menuitem" data-accion="push">Avisos con la app cerrada: ${pushActivo() ? 'sí' : 'no'}</button>
+        <button type="button" role="menuitem" data-accion="dospasos">Verificación en dos pasos</button>
         <button type="button" role="menuitem" data-accion="descargar">Descargar mis datos</button>
         <button type="button" role="menuitem" data-accion="salir">Salir</button>
         <button type="button" role="menuitem" data-accion="eliminar" class="peligro">Eliminar cuenta</button>`;
@@ -167,6 +168,7 @@ function alternarMenuCuenta(boton) {
         cerrar();
         if (b.dataset.accion === 'salir') rest.cerrarSesionApp();
         if (b.dataset.accion === 'descargar') abrirDescarga();
+        if (b.dataset.accion === 'dospasos') abrirDosPasos();
         if (b.dataset.accion === 'modulos') abrirPrimerUso(modulosDisponibles, modulos, null, { titulo: 'Elegir módulos', boton: 'Guardar' });
         if (b.dataset.accion === 'eliminar') abrirEliminarCuenta();
         if (b.dataset.accion === 'push') pushActivo() ? desactivarPush() : activarPush();
@@ -188,6 +190,78 @@ function abrirDescarga() {
     const modulo = () => caja.querySelector('#de-modulo').value;
     caja.querySelector('#de-json').addEventListener('click', () => exportarMisDatos('json', modulo()));
     caja.querySelector('#de-csv').addEventListener('click', () => exportarMisDatos('csv', modulo()));
+}
+
+// --- Verificación en dos pasos (issue #30) ---
+async function abrirDosPasos() {
+    const estado = await rest.estado2fa();
+    if (estado.error) return aviso(estado.error, 'error');
+    const { caja, cerrar } = abrirModal('Verificación en dos pasos', estado.activo ? `
+        <p style="margin-top:0">Está <strong>activada</strong>. Te quedan ${estado.codigosRestantes} códigos de recuperación.</p>
+        <p class="pista">Para tener códigos nuevos, desactívala y vuelve a activarla.</p>
+        <label class="etiqueta">Contraseña</label>
+        <input class="entrada" id="dp-clave" type="password" autocomplete="current-password">
+        <label class="etiqueta" style="margin-top:0.9rem">Código de la app o de recuperación</label>
+        <input class="entrada" id="dp-codigo" autocomplete="one-time-code" maxlength="20">
+        <div class="fila-botones"><button class="boton-peligro" id="dp-quitar">Desactivar</button></div>` : `
+        <p style="margin-top:0">Al entrar con tu contraseña, Dasna te pedirá también un código de 6 cifras que genera tu móvil. Así, aunque alguien sepa tu contraseña, no puede entrar.</p>
+        <p class="pista">Necesitas una app de códigos (Google Authenticator, Authy…). Si entras con Google no se pide: de eso se encarga Google.</p>
+        <div class="fila-botones"><button class="boton-primario" id="dp-empezar">Activar</button></div>`);
+
+    const quitar = caja.querySelector('#dp-quitar');
+    if (quitar) quitar.addEventListener('click', async () => {
+        quitar.disabled = true;
+        const r = await rest.desactivar2fa(caja.querySelector('#dp-clave').value, caja.querySelector('#dp-codigo').value);
+        quitar.disabled = false;
+        if (r.error) return aviso(r.error, 'error');
+        cerrar();
+        aviso('Verificación en dos pasos desactivada');
+    });
+
+    const empezar = caja.querySelector('#dp-empezar');
+    if (empezar) empezar.addEventListener('click', async () => {
+        empezar.disabled = true;
+        const r = await rest.iniciar2fa();
+        empezar.disabled = false;
+        if (r.error) return aviso(r.error, 'error');
+        pasoClave2fa(caja, r);
+    });
+}
+
+function pasoClave2fa(caja, { secreto, url }) {
+    caja.innerHTML = `
+        <p style="margin-top:0"><strong>1.</strong> Añade esta clave a tu app de códigos (opción «introducir clave», basada en tiempo):</p>
+        <p class="clave-2fa" id="dp-secreto">${esc(secreto.match(/.{1,4}/g).join(' '))}</p>
+        <div class="fila-botones">
+            <button class="boton-suave" id="dp-copiar">Copiar clave</button>
+            <a class="boton-suave" href="${esc(url)}">Abrir en la app de este móvil</a>
+        </div>
+        <label class="etiqueta" style="margin-top:0.9rem"><strong>2.</strong> Escribe el código que te sale</label>
+        <input class="entrada" id="dp-codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456">
+        <div class="fila-botones"><button class="boton-primario" id="dp-confirmar">Confirmar</button></div>`;
+    caja.querySelector('#dp-copiar').addEventListener('click', () => copiarTexto(secreto));
+    const confirmar = caja.querySelector('#dp-confirmar');
+    confirmar.addEventListener('click', async () => {
+        confirmar.disabled = true;
+        const r = await rest.confirmar2fa(caja.querySelector('#dp-codigo').value);
+        confirmar.disabled = false;
+        if (r.error) return aviso(r.error, 'error');
+        caja.innerHTML = `
+            <p style="margin-top:0"><strong>Activada.</strong> Guarda estos códigos de recuperación en un sitio seguro: cada uno sirve una vez para entrar si pierdes el móvil.</p>
+            <p class="clave-2fa" id="dp-codigos">${r.codigos.map(esc).join('<br>')}</p>
+            <p class="pista">No se vuelven a mostrar.</p>
+            <div class="fila-botones"><button class="boton-primario" id="dp-copiar">Copiar códigos</button></div>`;
+        caja.querySelector('#dp-copiar').addEventListener('click', () => copiarTexto(r.codigos.join('\n')));
+    });
+}
+
+async function copiarTexto(texto) {
+    try {
+        await navigator.clipboard.writeText(texto);
+        aviso('Copiado');
+    } catch (e) {
+        aviso('No se pudo copiar: selecciónalo a mano.', 'error');
+    }
 }
 
 // Eliminar la cuenta: hay que escribir el correo para confirmarlo
