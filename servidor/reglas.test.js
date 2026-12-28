@@ -107,7 +107,6 @@ test('Campos obligatorios de los registros de módulo (issue #24)', () => {
     for (const tipo of ['comida', 'alimento', 'preparado', 'compra']) {
         assert.strictEqual(v('comidas', { tipo, nombre: 'Tomate' }), null, tipo);
     }
-    assert.strictEqual(v('diario', { basura: true }), null, 'los módulos sin esquema siguen igual');
 
     // Lo que la interfaz no dejaría crear se rechaza (el ejemplo de la issue y otros)
     assert.ok(v('gimnasio', { basura: true }));
@@ -124,6 +123,37 @@ test('Campos obligatorios de los registros de módulo (issue #24)', () => {
     assert.ok(v('comidas', { tipo: 'compra' }));
     assert.ok(v('comidas', { nombre: 'Tomate' }));
     assert.ok(v('__proto__', {}) === null, 'una clave rara no rompe nada');
+});
+
+test('Campos obligatorios en el resto de módulos', () => {
+    const v = reglas.validarDatosModulo;
+    // Lo que manda la app, incluidos los campos vacíos que deja sin rellenar
+    const bien = [
+        ['estudio', { tipo: 'examen', titulo: 'Parcial', asignatura: '', recordatorios: [{ dia: '2026-12-20', texto: 'Repasar' }], temas: [], plan: [], notas: '' }],
+        ['estudio', { titulo: 'Parcial' }],
+        ['eventos', { titulo: 'Cena', tipo: 'cena', fin: '', hora: '' }],
+        ['eventos', { titulo: 'Festival', tipo: 'festival', fin: '2026-12-20', hora: null }],
+        ['viajes', { destino: 'Lisboa', estado: 'quiero', fin: '', transportes: [], planes: [], notas: '' }],
+        ['visionboard', { titulo: 'Correr 10 km', pasos: [{ texto: 'Empezar', hecho: false }], foto: '' }],
+        ['pelislibros', { tipo: 'libro', titulo: 'Nada', autor: '' }],
+        ['diario', { resumen: '', humor: 4, tiempo: null, foto: '' }],
+        ['diario', { resumen: 'Buen día', humor: null }],
+        ['sueno', { tipo: 'ajustes', cena: '21:00', levantar: '07:00', tardo: 15 }],
+        ['agua', { tipo: 'dia', vasos: 0 }],
+        ['agua', { tipo: 'ajustes', levantar: '08:00', acostar: '23:30', cada: 120, comidas: ['', '14:00', ''] }],
+        ['outfits', { tipo: 'outfit', foto: '', arriba: 'Jersey', abajo: '' }],
+        ['ciclo', { tipo: 'dia', sangrado: 0, relaciones: false, sintomas: [] }]
+    ];
+    for (const [modulo, d] of bien) assert.strictEqual(v(modulo, d), null, `${modulo} ${JSON.stringify(d)}`);
+
+    const mal = [
+        ['estudio', { tipo: 'examen', titulo: '  ' }], ['estudio', { tipo: 'fiesta', titulo: 'Parcial' }], ['estudio', { titulo: 'Parcial', plan: 'mañana' }],
+        ['estudio', { titulo: 'Parcial', recordatorios: [null] }], ['eventos', { tipo: 'cena' }], ['eventos', { titulo: 'Cena', fin: 'luego' }],
+        ['viajes', { estado: 'quiero' }], ['viajes', { destino: 'Lisboa', planes: {} }], ['visionboard', { pasos: [] }], ['pelislibros', { tipo: 'libro' }],
+        ['diario', { basura: true }], ['diario', { resumen: '', humor: null }], ['sueno', { tipo: 'ajustes' }], ['agua', { tipo: 'dia', vasos: -1 }],
+        ['agua', { tipo: 'dia', vasos: '3' }], ['agua', { vasos: 3 }], ['outfits', { tipo: 'outfit', foto: '', arriba: '' }], ['ciclo', { sangrado: 9 }]
+    ];
+    for (const [modulo, d] of mal) assert.ok(v(modulo, d), `${modulo} ${JSON.stringify(d)}`);
 });
 
 test('El correo se guarda en minúsculas y sin espacios (issue #31)', () => {

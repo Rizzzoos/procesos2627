@@ -528,9 +528,12 @@ function analizarCiclo(dias, hoyK) {
 // El cliente ya los pide, pero el servidor no se fía: una petición
 // hecha a mano no puede guardar registros que la interfaz no dejaría.
 // Devuelve el mensaje de error, o null si los datos son válidos.
-// Los módulos que no están aquí solo pasan las comprobaciones comunes.
 // ============================================================
 const textoLleno = (v) => typeof v === 'string' && v.trim() !== '';
+const sinPoner = (v) => v === undefined || v === null || v === '';
+// Listas que la app recorre: si vienen, son listas de objetos
+const listasMal = (d, campos) => campos.some((c) => !sinPoner(d[c])
+    && !(Array.isArray(d[c]) && d[c].every((x) => x && typeof x === 'object')));
 
 const VALIDAR_MODULO = {
     ahorros(d) {
@@ -549,6 +552,52 @@ const VALIDAR_MODULO = {
     comidas(d) {
         if (!['comida', 'alimento', 'preparado', 'compra'].includes(d.tipo)) return 'El tipo debe ser comida, alimento, preparado o compra.';
         if (!textoLleno(d.nombre)) return 'Escribe el nombre.';
+        return null;
+    },
+    estudio(d) {
+        if (!sinPoner(d.tipo) && !['examen', 'deberes', 'practica', 'tarea'].includes(d.tipo)) return 'El tipo debe ser examen, deberes, practica o tarea.';
+        if (!textoLleno(d.titulo)) return 'Ponle un título.';
+        if (listasMal(d, ['recordatorios', 'temas', 'plan'])) return 'Los recordatorios, los temas y el plan deben ser listas.';
+        return null;
+    },
+    eventos(d) {
+        if (!textoLleno(d.titulo)) return 'Escribe qué es.';
+        if (!sinPoner(d.fin) && !esClave(d.fin)) return 'La fecha final no es válida.';
+        return null;
+    },
+    viajes(d) {
+        if (!textoLleno(d.destino)) return 'Escribe el destino.';
+        if (!sinPoner(d.fin) && !esClave(d.fin)) return 'La fecha de vuelta no es válida.';
+        if (listasMal(d, ['transportes', 'planes'])) return 'Los billetes y los planes deben ser listas.';
+        return null;
+    },
+    visionboard(d) {
+        if (!textoLleno(d.titulo)) return 'Escribe tu sueño u objetivo.';
+        if (listasMal(d, ['pasos'])) return 'Los pasos deben ser una lista.';
+        return null;
+    },
+    pelislibros(d) {
+        return textoLleno(d.titulo) ? null : 'Ponle un título.';
+    },
+    diario(d) {
+        const escrito = ['resumen', 'mejor', 'gratitud', 'aprender', 'mejorar', 'tiempo', 'foto', 'texto'].some((c) => textoLleno(d[c]));
+        return escrito || Number(d.humor) > 0 ? null : 'Escribe algo antes de guardar.';
+    },
+    sueno(d) {
+        return textoLleno(d.levantar) ? null : 'Pon a qué hora te levantas.';
+    },
+    agua(d) {
+        if (d.tipo === 'dia') return Number.isInteger(d.vasos) && d.vasos >= 0 ? null : 'Los vasos deben ser un número entero, 0 o más.';
+        if (d.tipo === 'ajustes') return textoLleno(d.levantar) && textoLleno(d.acostar) ? null : 'Pon a qué hora te levantas y te acuestas.';
+        return 'El tipo debe ser «dia» o «ajustes».';
+    },
+    outfits(d) {
+        const algo = ['foto', 'arriba', 'abajo', 'vestido', 'abrigo', 'calzado', 'complementos'].some((c) => textoLleno(d[c]));
+        return algo ? null : 'Pon una foto o alguna prenda.';
+    },
+    ciclo(d) {
+        if (!Number.isInteger(d.sangrado) || d.sangrado < 0 || d.sangrado > 4) return 'El sangrado debe ser un número del 0 al 4.';
+        if (!sinPoner(d.sintomas) && !Array.isArray(d.sintomas)) return 'Los síntomas deben ser una lista.';
         return null;
     }
 };
