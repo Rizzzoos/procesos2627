@@ -183,9 +183,11 @@ function marcasDelRegistro(reg) {
     const base = resumenDe(d, reg.clave);
     const fin = diaGuardado(d.fin);
     const conRango = fin && fin > inicio && (reg.clave === 'eventos' || (reg.clave === 'viajes' && d.estado !== 'quiero'));
+    // Un viaje de «Quiero ir» no tiene día: su fecha solo es cuándo se apuntó
+    const sinDia = reg.clave === 'viajes' && d.estado === 'quiero';
     if (conRango) {
         diasDelRango(inicio, fin).forEach((k) => add(k, base));
-    } else {
+    } else if (!sinDia) {
         add(inicio, base);
     }
 
@@ -1899,6 +1901,7 @@ function vistaAyuda() {
             <div class="tarjeta"><h3>Foto al ticket</h3><p>En Comidas, haz una foto al ticket de la compra: la IA lee los productos, descarta totales y pagos, y te deja elegir cuáles pasan a tu despensa.</p></div>
             <div class="tarjeta"><h3>Avisos</h3><p>Estudio, Agua, Viajes, Diario y Mi ciclo tienen su propio interruptor de avisos. Si además activas <em>Avisos con la app cerrada</em> en el menú de tu cuenta, te llegan aunque cierres Dasna (en iPhone, primero añádela a la pantalla de inicio).</p></div>
             <div class="tarjeta"><h3>Tus datos</h3><p>Desde el menú de tu cuenta puedes descargarlo todo (JSON o CSV) o eliminar tu cuenta con todo lo guardado. Más detalles en la <a class="enlace" href="/privacidad.html">página de privacidad</a>.</p></div>
+            <div class="tarjeta"><h3>Entrar con más seguridad</h3><p>En el menú de tu cuenta puedes activar la <em>Verificación en dos pasos</em>: además de la contraseña se pide un código que genera tu móvil. Guarda los códigos de recuperación por si lo pierdes.</p></div>
             <div class="tarjeta"><h3>Tutorial</h3><p>Si quieres volver a ver las explicaciones:</p>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.6rem">
                 <button class="boton-suave" id="btn-tutorial">Ver el tutorial</button>
@@ -1923,7 +1926,9 @@ function vistaArchivo() {
         ['Fase 3', 'Comidas (nevera, despensa, compra y foto al ticket), Viajes y Beber agua.', true],
         ['Fase 4', 'Outfits, Gimnasio, Diario, Ahorros, Sueño, Visionboard y Películas Libros.', true],
         ['Fase 5', 'Aspecto profesional, barra inferior en el móvil y adaptación móvil completa.', true],
-        ['Sprint 2', 'Recuperar contraseña, Mi ciclo, resumen de la semana y franja de hoy, descargar o borrar tus datos y avisos con la app cerrada (Web Push).', true]
+        ['Sprint 2', 'Recuperar contraseña, Mi ciclo, resumen de la semana y franja de hoy, descargar o borrar tus datos y avisos con la app cerrada (Web Push).', true],
+        ['Sprint 3', 'Colaboración entre compañeros: iconos de módulo en el calendario, campos obligatorios en el servidor y cookie de sesión más segura.', true],
+        ['Sprint 4', 'Verificación en dos pasos, cierre de sesiones al cambiar la contraseña, duplicar en Estudio y validación de todos los módulos.', true]
     ];
     document.getElementById('vista').innerHTML = `
         <div class="ficha-propia">
