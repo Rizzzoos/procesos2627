@@ -2,7 +2,7 @@
 type: Requisitos
 title: Requisitos del Sprint 1
 description: Estado de cada requisito con su evidencia en el repositorio.
-timestamp: 2026-10-28
+timestamp: 2026-12-28
 ---
 
 Los estados se contrastan con la especificación del Sprint 1 (apartados 3 a 7), cuyo texto facilitó la persona responsable. Criterio: **hecho** = se cumple tal como lo pide, con evidencia; **parcial** = se cumple una parte (se indica qué falta); **pendiente** = no se cumple (una solución manual que sustituye al requisito cuenta como pendiente). Los parciales y pendientes pasan al [Sprint 2](sprint-2.md).
@@ -39,3 +39,4 @@ Notas:
 - **RF-01 y RF-02 se evalúan por separado:** el registro (RF-01) y la confirmación por correo (RF-02, verificada con Brevo en el Sprint 2).
 - Pasaron al [Sprint 2](sprint-2.md): ARQ-03, RF-02, RF-04, RF-07, RF-08, PRO-01 y PRO-03. En el Sprint 2 quedan **hechos** ARQ-03, RF-02, RF-04, RF-07, RF-08 y PRO-03; solo PRO-01 sigue parcial (commits directos de la fase inicial, deuda documentada).
 - Cifras tomadas de comandos: `node --test` (resumen *tests/pass/fail*), API de GitHub (PR y ejecuciones de CI) y `git tag` (sin etiquetas).
+- **Al cerrar el Sprint 4:** los estados no cambian. Se refuerzan RF-01 y RF-03 (correo en minúsculas y verificación en dos pasos opcional), RNF-04 (sesiones que se cierran al cambiar la contraseña y rol leído de la base de datos) y RNF-06 (`npm test`: 95 pruebas). Detalle en [sprint-4.md](sprint-4.md).

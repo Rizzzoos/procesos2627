@@ -2,7 +2,7 @@
 type: Backlog
 title: Product backlog
 description: Elementos del backlog (PBI), mejoras y decisiones tomadas, con su estado.
-timestamp: 2026-12-08
+timestamp: 2026-12-28
 ---
 
 # Product backlog
@@ -40,8 +40,16 @@ Tres apartados: los **PBI** (trabajo planificado del producto), las **mejoras** 
 | Calendario del Panel: cada módulo con su frase («Regla (medio) · Relaciones», «Viaje a Roma», «Entreno: Pierna») en vez del JSON en bruto; los días de Mi ciclo sin nada no salen | Prueba de la responsable | hecho | `resumenDe()` en `cliente/app.js` |
 | Ayuda al día (foto al ticket, avisos, tus datos) y cabeceras sin emoji en Usuarios y Ayuda | Revisión final | hecho | `cliente/app.js` |
 | El servidor exige los campos obligatorios de ahorros, gimnasio y comidas (antes solo los pedía la interfaz) | Issue #24 (laura080504) | hecho | `validarDatosModulo()` en `servidor/reglas.js` (PR #25) |
-| Completar la validación de campos en el resto de módulos (de momento solo ahorros, gimnasio y comidas) | Issue #24 y PR #25 | pendiente | — |
-| Verificación en dos pasos (TOTP) opcional para las cuentas con contraseña; primero activar y login, después los códigos de recuperación. El token de reto no debe valer como sesión (ver #30) | Discussion #23 e issue #30 (JoseManuelR2) | pendiente | — |
+| Completar la validación de campos en el resto de módulos | Issue #24 y PR #25 | hecho | `validarDatosModulo()` (PR #43); decisión D-23 |
+| Verificación en dos pasos (TOTP) opcional, con códigos de recuperación | Discussion #23 e issue #30 (JoseManuelR2) | hecho | `servidor/totp.js` (PR #42); tests *TOTP 1–10*; decisión D-22 |
+| La contraseña nueva vale al repetir un registro pendiente | Issue #35 (JoseManuelR2) | hecho | PR #37; test *2b* |
+| El límite de intentos no se salta con una `X-Forwarded-For` inventada | Issue #27 (B1lly05) | hecho | PR #38; test *L4*; decisión D-19 |
+| El mismo correo con otras mayúsculas es la misma cuenta | Issue #31 (laura080504) | hecho | PR #39; test *2c*; decisión D-20 |
+| Cerrar las sesiones abiertas al cambiar la contraseña | Issue #36 (JoseManuelR2) | hecho | PR #40; tests *Recuperar 4* y *Sesión 1–3*; decisión D-21 |
+| Duplicar una tarea o un examen de Estudio | Issue #28 (777alvertooo) | hecho | `cliente/modulos.js` (PR #41). En Eventos no, porque se crean con una frase |
+| Estudio en móvil sin cortarse y viajes de «Quiero ir» fuera del calendario | Prueba en móvil y revisión del PR #26 | hecho | PR #43 |
+| Unificar el cálculo de fechas del calendario (`marcasDelRegistro`) con el de los avisos (`avisosDe` y `avisosViaje`) | Revisión del PR #26 | pendiente | — |
+| Código QR al activar la verificación en dos pasos | Límite del PR #42 | pendiente | — |
 | Compartir un módulo concreto con otra persona sin compartir la cuenta; empezar por la lista de la compra, con invitación por email | Discussion #29 (777alvertooo) | pendiente | — |
 
 ## Decisiones tomadas
@@ -58,3 +66,8 @@ Tres apartados: los **PBI** (trabajo planificado del producto), las **mejoras** 
 | D-16 | Recuperar contraseña con enlace de un solo uso (1 h) y token guardado como hash | vigente |
 | D-17 | Mi ciclo: módulo opcional y predicción con reglas sencillas que mejoran con más ciclos | vigente |
 | D-18 | Web Push: el cliente calcula los avisos y el servidor los manda con un trabajo programado | vigente |
+| D-19 | Confiar en un solo proxy para saber la IP | vigente |
+| D-20 | El correo se guarda siempre en minúsculas | vigente |
+| D-21 | Cambiar la contraseña cierra las sesiones abiertas | vigente |
+| D-22 | Verificación en dos pasos opcional, con TOTP | vigente |
+| D-23 | El servidor valida los campos de todos los módulos | vigente |

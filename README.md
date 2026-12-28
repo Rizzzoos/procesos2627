@@ -99,12 +99,14 @@ Se usa el flujo de *authorization code* con `servidor/oauth.js`:
 Todos los errores devuelven un campo `error` con un mensaje claro en castellano, que la interfaz pinta en pantalla (rojo para fallos, verde para éxitos). El enlace del correo redirige a `/?resultado=...` con un motivo que la portada traduce en un mensaje legible (cuenta confirmada, enlace caducado, OAuth cancelado/no configurado, etc.).
 
 ## Pruebas automatizadas
-Ejecuta la batería de pruebas con `npm test` (22 pruebas):
-* 8 de gestión de usuarios (registro, reenvío, duplicado, login, roles).
-* 5 del Hito 4 sobre confirmación de cuentas (pendiente, token inválido, sin token, confirmación real, token de un solo uso).
-* 3 del Hito 4 sobre acceso con Google (cuenta confirmada, sin duplicados, activación de pendientes).
-* 5 etiquetadas `variante5` sobre la regla pura `puedeEliminar()`.
+Ejecuta la batería de pruebas con `npm test` (95 pruebas al cerrar el Sprint 4):
+* `logica.test.js`: usuarios, confirmación de cuentas, Google, recuperar contraseña y módulos, con la base `dasna_pruebas`.
+* `reglas.test.js`, `resumen.test.js` y `ciclo.test.js`: reglas de los módulos, sin base de datos.
+* `limite.test.js`, `cookie.test.js`, `sesion.test.js` y `totp.test.js`: límite de intentos, sesión y verificación en dos pasos.
 * Si falta `BREVO_API_KEY`, el envío de correo no rompe las pruebas: el enlace se imprime en el registro (útil en CI).
+
+## Memoria del proyecto
+El resumen de los cuatro sprints está en [docs/memoria.md](docs/memoria.md).
 
 ## Versionado por hitos
 Cada hito se marca con una **etiqueta git** en el último commit de `main`, con el CI en verde y la aplicación desplegada funcionando: `hito-1`, `hito-2`, `hito-3`, `hito-4`.

@@ -2,7 +2,7 @@
 type: Proceso
 title: Procesos de trabajo
 description: Flujo de trabajo con GitHub, integración continua y despliegue.
-timestamp: 2026-10-28
+timestamp: 2026-12-28
 ---
 
 ## Flujo de trabajo (GitHub Flow)
@@ -19,7 +19,7 @@ timestamp: 2026-10-28
 Fichero `.github/workflows/ci.yml`:
 
 - **Cuándo se dispara:** en cada PR y en cada push a `main`.
-- **Pasos:** checkout → Node.js 20 con caché de npm → `npm ci` → `npm test`.
+- **Pasos:** checkout → Node.js 24 con caché de npm → `npm ci` → `npm test`.
 - **Secretos del workflow** (solo nombres; los valores están en *Settings → Secrets and variables → Actions*): `MONGO_URI` y `JWT_SECRET`.
 
 **Evidencia:** 10 ejecuciones registradas (API de GitHub `actions/runs`, misma fuente que `gh run list --limit 50`): **9 en verde y 1 en roja**. La única en roja es la primera ejecución, en la rama del PR #3, y ese PR se fusionó igualmente: la spec §7.2 pide "No se integra un pull request con el CI en rojo", y queda registrado como desviación en [sprint-1.md](sprint-1.md).
