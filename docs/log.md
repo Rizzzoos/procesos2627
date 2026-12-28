@@ -2,6 +2,19 @@
 
 Formato: **fecha · evento · enlace**, del más reciente al más antiguo. Los enlaces apuntan a la web pública del repositorio. Fechas y hashes tomados de `git log --first-parent --format='%h %ad %s' --date=short main` y de la API de GitHub (fechas de fusión de los PR).
 
+- 2026-12-28 · El servidor valida todos los módulos; Estudio en móvil y viajes sin fecha · [PR #43](https://github.com/Rizzzoos/procesos2627/pull/43)
+- 2026-12-28 · Verificación en dos pasos con códigos de recuperación (issue #30) · [PR #42](https://github.com/Rizzzoos/procesos2627/pull/42)
+- 2026-12-28 · Duplicar en Estudio (issue #28) · [PR #41](https://github.com/Rizzzoos/procesos2627/pull/41)
+- 2026-12-28 · Cambiar la contraseña cierra las sesiones abiertas (issue #36) · [PR #40](https://github.com/Rizzzoos/procesos2627/pull/40)
+- 2026-12-25 · Correos siempre en minúsculas (issue #31) · [PR #39](https://github.com/Rizzzoos/procesos2627/pull/39)
+- 2026-12-21 · El límite de intentos no se salta con `X-Forwarded-For` (issue #27) · [PR #38](https://github.com/Rizzzoos/procesos2627/pull/38)
+- 2026-12-21 · La contraseña nueva vale al repetir un registro pendiente, de JoseManuelR2 (issue #35) · [PR #37](https://github.com/Rizzzoos/procesos2627/pull/37)
+- 2026-12-10 · Opciones de la cookie de sesión en un solo sitio, de B1lly05 (issue #33) · [PR #34](https://github.com/Rizzzoos/procesos2627/pull/34)
+- 2026-12-09 · Iconos de los módulos en el calendario, de laura080504 · [PR #26](https://github.com/Rizzzoos/procesos2627/pull/26)
+- 2026-12-08 · Backlog con las ideas de los compañeros · [PR #32](https://github.com/Rizzzoos/procesos2627/pull/32)
+- 2026-12-02 · El servidor exige los campos obligatorios de ahorros, gimnasio y comidas (issue #24) · [PR #25](https://github.com/Rizzzoos/procesos2627/pull/25)
+- 2026-11-30 · Refactor de `planificarTemas`, con una sugerencia de luisCebsoo · [PR #22](https://github.com/Rizzzoos/procesos2627/pull/22)
+- 2026-11-30 · Plantillas, guía para colaborar y URL pública en el README (issue #19) · [PR #21](https://github.com/Rizzzoos/procesos2627/pull/21)
 - 2026-11-17 · El calendario del Panel muestra cada registro con su frase (antes Mi ciclo salía en JSON)
 - 2026-11-16 · Avisos con la app cerrada en producción: claves VAPID en Cloud Run y trabajo `dasna-avisos` de Cloud Scheduler cada 5 min (PBI-24)
 - 2026-11-16 · App terminada: Web Push, franja «Hoy» y «Tu semana» opcionales, límite de intentos, pruebas en base aparte y CI en Node 24 · [PR #16](https://github.com/Rizzzoos/procesos2627/pull/16)

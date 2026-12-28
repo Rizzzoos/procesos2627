@@ -101,3 +101,33 @@ Las decisiones D-01 a D-05 recogen las tecnologías; D-06 y D-07 registran un ca
 - **Límite:** en iPhone solo funciona con Dasna instalada en la pantalla de inicio (iOS 16.4 o posterior). Los avisos se recalculan al abrir la app (el diario, 7 días por delante).
 - **Puesta en marcha (16/11):** variables `VAPID_PUBLICA`, `VAPID_PRIVADA` y `CRON_CLAVE` en el servicio de Cloud Run y trabajo `dasna-avisos` en Cloud Scheduler (`europe-west1`, `*/5 * * * *`, hora de Madrid). El endpoint responde 403 sin la clave.
 - **Estado:** vigente desde el Sprint 2 (PBI-24).
+
+### D-19 — Confiar en un solo proxy para saber la IP
+- **Qué se decidió:** Express usa `trust proxy` con valor 1 (`PROXIES_DE_CONFIANZA` en `servidor/limite.js`): solo se cree la dirección que añade Cloud Run al final de `X-Forwarded-For`.
+- **Por qué:** con `true`, cada petición podía inventarse una IP y saltarse el límite de intentos (issue #27).
+- **Límite:** si se pusiera otro proxy delante, habría que subir el número.
+- **Estado:** vigente desde el Sprint 4 (PR #38).
+
+### D-20 — El correo se guarda siempre en minúsculas
+- **Qué se decidió:** `normalizarEmail()` quita espacios y pasa a minúsculas el correo antes de guardarlo o buscarlo.
+- **Por qué:** para MongoDB, «Ana@x.com» y «ana@x.com» son distintos y se abrían dos cuentas (issue #31). Hacerlo al entrar en la lógica evita búsquedas especiales en cada consulta.
+- **Estado:** vigente desde el Sprint 4 (PR #39).
+
+### D-21 — Cambiar la contraseña cierra las sesiones abiertas
+- **Qué se decidió:** la cuenta guarda cuándo se cambió la contraseña y `protegerRuta` rechaza las sesiones anteriores. El rol se lee de la base de datos, no del token.
+- **Por qué:** un JWT vale hasta que caduca; si alguien había entrado con la contraseña antigua, seguía dentro hasta 2 h (issue #36).
+- **Coste:** una consulta a la base de datos por petición protegida. Si la base falla se responde 503 y no se deja pasar.
+- **Estado:** vigente desde el Sprint 4 (PR #40). Completa D-04.
+
+### D-22 — Verificación en dos pasos opcional, con TOTP
+- **Qué se decidió:** quien entra con contraseña puede activar códigos de 6 cifras (RFC 6238), hechos con `node:crypto` y sin dependencias nuevas. Al activarla se dan 10 códigos de recuperación de un solo uso.
+- **Por qué:** protege la cuenta aunque se filtre la contraseña (issue #30). Los códigos de recuperación evitan quedarse fuera al perder el móvil.
+- **Token de reto:** tras la contraseña se da un token de 5 min para enviar el código. Se firma con otra clave y `protegerRuta` rechaza cualquier token con `proposito`, así que no sirve como sesión.
+- **Claves:** las del reto y del cifrado se derivan de `JWT_SECRET` con HKDF, para no añadir variables de entorno. Si se cambia `JWT_SECRET`, los códigos de la app dejan de valer y hay que usar uno de recuperación.
+- **Google:** no se pide a quien entra con Google, que tiene su propia verificación.
+- **Estado:** vigente desde el Sprint 4 (PR #42).
+
+### D-23 — El servidor valida los campos de todos los módulos
+- **Qué se decidió:** `validarDatosModulo()` comprueba en cada módulo lo mismo que pide su formulario; los campos opcionales pueden faltar.
+- **Por qué:** una petición hecha a mano podía guardar datos que la pantalla no sabe mostrar (issue #24). Se comprueba lo mínimo para no rechazar registros antiguos al editarlos.
+- **Estado:** vigente desde el Sprint 4 (PR #43).
